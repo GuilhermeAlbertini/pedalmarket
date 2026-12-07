@@ -1,45 +1,50 @@
-import fs from "fs";
-import path from "path";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import type { PrivacyRequest } from "@/types";
 
-const REQUESTS_PATH = path.join(process.cwd(), "data", "privacy-requests.json");
-
-function ensureDir() {
-  const dir = path.dirname(REQUESTS_PATH);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+function toDb(request: PrivacyRequest) {
+  return {
+    id: request.id,
+    type: request.type,
+    email: request.email,
+    detail: request.detail ?? null,
+    requested_at: request.requestedAt,
+    requester_ip: request.requesterIp,
+    status: request.status,
+  };
 }
 
-export function readPrivacyRequests(): PrivacyRequest[] {
-  ensureDir();
-  if (!fs.existsSync(REQUESTS_PATH)) return [];
-  try {
-    return JSON.parse(fs.readFileSync(REQUESTS_PATH, "utf-8")) as PrivacyRequest[];
-  } catch {
-    return [];
-  }
+function fromDb(row: Record<string, unknown>): PrivacyRequest {
+  return {
+    id: row.id as string,
+    type: row.type as PrivacyRequest["type"],
+    email: row.email as string,
+    detail: (row.detail as string) ?? undefined,
+    requestedAt: row.requested_at as string,
+    requesterIp: row.requester_ip as string,
+    status: row.status as PrivacyRequest["status"],
+  };
 }
 
-export function writePrivacyRequests(requests: PrivacyRequest[]): void {
-  ensureDir();
-  fs.writeFileSync(REQUESTS_PATH, JSON.stringify(requests, null, 2), "utf-8");
+export async function readPrivacyRequests(): Promise<PrivacyRequest[]> {
+  const { data } = await supabaseAdmin
+    .from("privacy_requests")
+    .select("*")
+    .order("requested_at", { ascending: false });
+  return (data ?? []).map(fromDb);
 }
 
-export function appendPrivacyRequest(request: PrivacyRequest): void {
-  const all = readPrivacyRequests();
-  all.push(request);
-  writePrivacyRequests(all);
+export async function appendPrivacyRequest(request: PrivacyRequest): Promise<void> {
+  await supabaseAdmin.from("privacy_requests").insert(toDb(request));
 }
 
-export function updatePrivacyRequestStatus(
+export async function updatePrivacyRequestStatus(
   id: string,
   status: PrivacyRequest["status"]
-): void {
-  const all = readPrivacyRequests();
-  const idx = all.findIndex((r) => r.id === id);
-  if (idx !== -1) {
-    all[idx].status = status;
-    writePrivacyRequests(all);
-  }
+): Promise<void> {
+  await supabaseAdmin
+    .from("privacy_requests")
+    .update({ status })
+    .eq("id", id);
 }
 
 export function getWorkdayDeadline(isoDate: string, days = 15): Date {

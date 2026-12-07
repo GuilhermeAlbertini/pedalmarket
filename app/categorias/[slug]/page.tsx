@@ -54,7 +54,7 @@ export default async function CategoryPage({ params }: { params: Params }) {
   const displayIcon = isGroup ? found.group.icon : found.subcategory.icon;
 
   // Filter listings by group or subcategory
-  const results = getAllListings()
+  const results = (await getAllListings())
     .filter((l) => (isGroup ? l.group === slug : l.subcategory === slug))
     .sort((a, b) => {
       const planDiff = (planOrder[b.plan] ?? 0) - (planOrder[a.plan] ?? 0);

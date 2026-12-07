@@ -28,7 +28,7 @@ export async function setListingStatus(
   const parsed = statusSchema.safeParse({ id, status });
   if (!parsed.success) throw new Error("Invalid input");
 
-  updateStatus(parsed.data.id, parsed.data.status);
+  await updateStatus(parsed.data.id, parsed.data.status);
   revalidatePath("/admin");
   revalidatePath("/anuncios");
   revalidatePath(`/anuncios/${id}`);

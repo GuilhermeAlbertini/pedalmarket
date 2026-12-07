@@ -6,6 +6,7 @@ import { z } from "zod";
 import { categoryGroups } from "@/lib/data/categories";
 import { plans } from "@/lib/data/plans";
 import { submitListing } from "./actions";
+import PhotoUploader from "@/components/PhotoUploader";
 import type { PlanSlug } from "@/types";
 
 const BR_STATES = [
@@ -16,24 +17,6 @@ const BR_STATES = [
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-const ALLOWED_PHOTO_HOSTS_RE = /\.(imgur\.com|googleusercontent\.com|unsplash\.com)$|^placehold\.co$/;
-
-function isAllowedImageUrl(val: string): boolean {
-  try {
-    const u = new URL(val);
-    return u.protocol === "https:" && ALLOWED_PHOTO_HOSTS_RE.test(u.hostname);
-  } catch {
-    return false;
-  }
-}
-
-const optionalUrl = z.string().refine(
-  (val) => {
-    if (val.trim() === "") return true;
-    return isAllowedImageUrl(val);
-  },
-  { message: "Apenas URLs https:// de Imgur, Google Fotos ou Unsplash" }
-);
 
 const formSchema = z
   .object({
@@ -56,12 +39,6 @@ const formSchema = z
     preco:          z.coerce.number().positive("Deve ser maior que R$ 0"),
     cidade:         z.string().min(1, "Obrigatório"),
     estado:         z.string().min(1, "Selecione o estado"),
-    foto1:          z.string().min(1, "Pelo menos uma foto é obrigatória").refine(
-                      isAllowedImageUrl,
-                      "Apenas URLs https:// de Imgur, Google Fotos ou Unsplash"
-                    ),
-    foto2:          optionalUrl,
-    foto3:          optionalUrl,
     whatsapp:       z
       .string()
       .regex(/^\d{10,11}$/, "10 ou 11 dígitos com DDD")
@@ -112,7 +89,7 @@ type FormFields = {
   numeroSerie: string;
   condicao: string;
   preco: string; cidade: string; estado: string;
-  foto1: string; foto2: string; foto3: string; whatsapp: string;
+  whatsapp: string;
   cpf: string;
   ownershipDeclared: boolean;
   termsAccepted: boolean;
@@ -130,7 +107,7 @@ const EMPTY: FormFields = {
   numeroSerie: "",
   condicao: "",
   preco: "", cidade: "", estado: "",
-  foto1: "", foto2: "", foto3: "", whatsapp: "",
+  whatsapp: "",
   cpf: "",
   ownershipDeclared: false,
   termsAccepted: false,
@@ -204,6 +181,7 @@ export default function AnunciarPage() {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [photos, setPhotos] = useState<string[]>([]);
 
   const parsed = formSchema.safeParse(fields);
   const ferr = parsed.success ? {} : parsed.error.flatten().fieldErrors;
@@ -230,8 +208,10 @@ export default function AnunciarPage() {
     setSubmitAttempted(true);
     setServerError(null);
     if (!parsed.success) return;
+    if (photos.length === 0) return;
     startTransition(async () => {
-      const result = await submitListing({ ...fields, plano: selectedPlan });
+      const [foto1 = "", foto2 = "", foto3 = ""] = photos;
+      const result = await submitListing({ ...fields, plano: selectedPlan, foto1, foto2, foto3 });
       if (result.ok) {
         setSubmitted(true);
       } else {
@@ -241,7 +221,7 @@ export default function AnunciarPage() {
   }
 
   const selectedGroup = categoryGroups[0];
-  const isInvalid = !parsed.success;
+  const isInvalid = !parsed.success || photos.length === 0;
 
   if (submitted) {
     return (
@@ -267,7 +247,7 @@ export default function AnunciarPage() {
             Ver anúncios
           </Link>
           <button
-            onClick={() => { setSubmitted(false); setFields(EMPTY); setTouched({}); setSubmitAttempted(false); }}
+            onClick={() => { setSubmitted(false); setFields(EMPTY); setTouched({}); setSubmitAttempted(false); setPhotos([]); }}
             className="flex-1 border border-slate-200 text-[#0F172A] text-sm font-semibold h-11 rounded-xl hover:bg-slate-50 transition-colors"
           >
             Criar outro
@@ -604,46 +584,18 @@ export default function AnunciarPage() {
         </section>
 
         {/* Fotos */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
-          <SectionTitle>Fotos</SectionTitle>
-          <p className="text-xs text-slate-500 mb-4">
-            Insira URLs https:// diretas das fotos. Hosts aceitos: Imgur (i.imgur.com), Google Fotos (lh3.googleusercontent.com) ou Unsplash (images.unsplash.com).
-          </p>
-          <div className="flex flex-col gap-3">
-            <Field label="URL da foto 1 (obrigatória)" error={err("foto1")}>
-              <input
-                type="url"
-                name="foto1"
-                value={fields.foto1}
-                onChange={onChange}
-                onBlur={onBlur}
-                className={inputCls(err("foto1"))}
-                placeholder="https://..."
-              />
-            </Field>
-            <Field label="URL da foto 2 (opcional)" error={err("foto2")}>
-              <input
-                type="url"
-                name="foto2"
-                value={fields.foto2}
-                onChange={onChange}
-                onBlur={onBlur}
-                className={inputCls(err("foto2"))}
-                placeholder="https://..."
-              />
-            </Field>
-            <Field label="URL da foto 3 (opcional)" error={err("foto3")}>
-              <input
-                type="url"
-                name="foto3"
-                value={fields.foto3}
-                onChange={onChange}
-                onBlur={onBlur}
-                className={inputCls(err("foto3"))}
-                placeholder="https://..."
-              />
-            </Field>
-          </div>
+        <section className="bg-[#0f172a] rounded-2xl border border-white/10 p-5 sm:p-6">
+          <h2 className="text-base font-black text-white border-b border-white/10 pb-3 mb-5">
+            Fotos
+          </h2>
+          <PhotoUploader
+            onChange={setPhotos}
+            error={
+              submitAttempted && photos.length === 0
+                ? "Pelo menos uma foto é obrigatória"
+                : undefined
+            }
+          />
         </section>
 
         {/* Contato */}

@@ -40,7 +40,7 @@ export async function POST(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const listing = mockListings.find((l) => l.id === id) ?? getListingById(id);
+  const listing = mockListings.find((l) => l.id === id) ?? await getListingById(id);
   if (!listing) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }

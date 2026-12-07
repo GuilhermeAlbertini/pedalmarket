@@ -70,7 +70,7 @@ export async function POST(
   }
 
   const reportId = crypto.randomUUID();
-  appendReport({
+  await appendReport({
     id: reportId,
     listingId: id,
     reason: parsed.data.reason as ReportReason,

@@ -77,9 +77,9 @@ const privacyTypeLabel: Record<string, string> = {
 };
 
 async function AdminContent() {
-  const submitted = readSubmitted();
-  const reports = readReports();
-  const privacyRequests = readPrivacyRequests();
+  const submitted = await readSubmitted();
+  const reports = await readReports();
+  const privacyRequests = await readPrivacyRequests();
 
   const counts = {
     total: submitted.length,

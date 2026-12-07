@@ -17,6 +17,6 @@ export async function setPrivacyRequestStatus(
   status: PrivacyRequest["status"]
 ): Promise<void> {
   await requireAdmin();
-  updatePrivacyRequestStatus(id, status);
+  await updatePrivacyRequestStatus(id, status);
   revalidatePath("/admin");
 }

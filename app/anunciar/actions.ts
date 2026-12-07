@@ -14,7 +14,7 @@ const BR_STATES = [
   "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
 ] as const;
 
-const ALLOWED_PHOTO_HOSTS = /\.(imgur\.com|googleusercontent\.com|unsplash\.com)$|^placehold\.co$/;
+const ALLOWED_PHOTO_HOSTS = /\.(imgur\.com|googleusercontent\.com|unsplash\.com|supabase\.co)$|^placehold\.co$/;
 
 function isAllowedImageUrl(val: string): boolean {
   try {
@@ -165,7 +165,7 @@ export async function submitListing(data: unknown): Promise<SubmitResult> {
   const now = new Date().toISOString();
   const { ip: submitterIp, source: submitterIpSource } = await getSubmitterIp();
 
-  appendListing(
+  await appendListing(
     {
       id,
       title: sanitizeText(d.titulo),

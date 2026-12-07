@@ -1,24 +1,27 @@
 import type { MetadataRoute } from "next";
 import { categoryGroups, allSubcategories } from "@/lib/data/categories";
 import { getAllListings } from "@/lib/store";
+import type { Listing } from "@/types";
 
 const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-function latestDateInGroup(groupSlug: string): Date {
-  const dates = getAllListings()
+function latestDateInGroup(listings: Listing[], groupSlug: string): Date {
+  const dates = listings
     .filter((l) => l.group === groupSlug)
     .map((l) => new Date(l.createdAt).getTime());
   return dates.length ? new Date(Math.max(...dates)) : new Date();
 }
 
-function latestDateInSubcategory(subSlug: string): Date {
-  const dates = getAllListings()
+function latestDateInSubcategory(listings: Listing[], subSlug: string): Date {
+  const dates = listings
     .filter((l) => l.subcategory === subSlug)
     .map((l) => new Date(l.createdAt).getTime());
   return dates.length ? new Date(Math.max(...dates)) : new Date();
 }
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const allListings = await getAllListings();
+
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: BASE,                              lastModified: new Date(), changeFrequency: "daily",   priority: 1.0 },
     { url: `${BASE}/anuncios`,                lastModified: new Date(), changeFrequency: "daily",   priority: 0.9 },
@@ -33,19 +36,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const groupRoutes: MetadataRoute.Sitemap = categoryGroups.map((g) => ({
     url: `${BASE}/categorias/${g.slug}`,
-    lastModified: latestDateInGroup(g.slug),
+    lastModified: latestDateInGroup(allListings, g.slug),
     changeFrequency: "weekly" as const,
     priority: 0.8,
   }));
 
   const subcategoryRoutes: MetadataRoute.Sitemap = allSubcategories.map((s) => ({
     url: `${BASE}/categorias/${s.slug}`,
-    lastModified: latestDateInSubcategory(s.slug),
+    lastModified: latestDateInSubcategory(allListings, s.slug),
     changeFrequency: "weekly" as const,
     priority: 0.7,
   }));
 
-  const listingRoutes: MetadataRoute.Sitemap = getAllListings().map((l) => ({
+  const listingRoutes: MetadataRoute.Sitemap = allListings.map((l) => ({
     url: `${BASE}/anuncios/${l.id}`,
     lastModified: new Date(l.createdAt),
     changeFrequency: "monthly" as const,

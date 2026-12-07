@@ -1,5 +1,5 @@
-import fs from "fs";
-import path from "path";
+import { createHash } from "crypto";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import type { Listing } from "@/types";
 import { listings as mockListings } from "@/lib/data/listings";
 
@@ -7,36 +7,14 @@ export const LISTING_ID_REGEX = /^(?:\d+|s-\d+-[a-f0-9]{8,})$/;
 
 export type StoredListing = Listing & {
   status: "pending" | "published" | "rejected";
-  consentTimestamp: string;        // ISO 8601
-  consentTermsVersion: string;     // ex: "2026-12"
+  consentTimestamp: string;
+  consentTermsVersion: string;
   consentIp: string;
-  ownerCpf: string;                // NUNCA exposto publicamente
-  ownershipDeclaredAt: string;     // ISO timestamp da declaração
+  ownerCpf: string;
+  ownershipDeclaredAt: string;
   submitterIp: string;
   submitterIpSource: "x-real-ip" | "x-forwarded-for" | "unknown";
 };
-
-const STORE_PATH = path.join(process.cwd(), "data", "submitted.json");
-
-function ensureDir() {
-  const dir = path.dirname(STORE_PATH);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-}
-
-export function readSubmitted(): StoredListing[] {
-  ensureDir();
-  if (!fs.existsSync(STORE_PATH)) return [];
-  try {
-    return JSON.parse(fs.readFileSync(STORE_PATH, "utf-8")) as StoredListing[];
-  } catch {
-    return [];
-  }
-}
-
-export function writeSubmitted(listings: StoredListing[]): void {
-  ensureDir();
-  fs.writeFileSync(STORE_PATH, JSON.stringify(listings, null, 2), "utf-8");
-}
 
 type ConsentPayload = {
   timestamp: string;
@@ -48,49 +26,152 @@ type ConsentPayload = {
   submitterIpSource: "x-real-ip" | "x-forwarded-for" | "unknown";
 };
 
-export function appendListing(listing: Listing, consent: ConsentPayload): void {
-  const all = readSubmitted();
-  all.push({
-    ...listing,
-    status: "pending",
-    consentTimestamp: consent.timestamp,
-    consentTermsVersion: consent.termsVersion,
-    consentIp: consent.ip,
-    ownerCpf: consent.ownerCpf,
-    ownershipDeclaredAt: consent.ownershipDeclaredAt,
-    submitterIp: consent.submitterIp,
-    submitterIpSource: consent.submitterIpSource,
-  });
-  writeSubmitted(all);
+function toDb(listing: Listing) {
+  return {
+    id: listing.id,
+    title: listing.title,
+    description: listing.description,
+    listing_group: listing.group,
+    subcategory: listing.subcategory,
+    brand: listing.brand,
+    model: listing.model,
+    year: listing.year,
+    frame_size: listing.frameSize ?? null,
+    frame_material: listing.frameMaterial ?? null,
+    groupset: listing.groupset ?? null,
+    groupset_tier: listing.groupsetTier ?? null,
+    drivetrain_speeds: listing.drivetrainSpeeds ?? null,
+    wheelset: listing.wheelset ?? null,
+    brake_type: listing.brakeType ?? null,
+    wheel_diameter: listing.wheelDiameter ?? null,
+    suspension_type: listing.suspensionType ?? null,
+    serial_number: listing.serialNumber ?? null,
+    accepts_trade: listing.acceptsTrade ?? false,
+    negotiable: listing.negotiable ?? false,
+    price_cents: listing.priceCents,
+    condition: listing.condition,
+    city: listing.city,
+    state: listing.state,
+    photos: listing.photos,
+    whatsapp: listing.whatsapp,
+    plan: listing.plan,
+    created_at: listing.createdAt,
+  };
 }
 
-export function updateStatus(
+function fromDb(row: Record<string, unknown>): Listing {
+  return {
+    id: row.id as string,
+    title: row.title as string,
+    description: row.description as string,
+    group: row.listing_group as string,
+    subcategory: row.subcategory as string,
+    brand: row.brand as string,
+    model: row.model as string,
+    year: row.year as number,
+    frameSize: (row.frame_size as string) ?? undefined,
+    frameMaterial: (row.frame_material as Listing["frameMaterial"]) ?? undefined,
+    groupset: (row.groupset as string) ?? undefined,
+    groupsetTier: (row.groupset_tier as Listing["groupsetTier"]) ?? undefined,
+    drivetrainSpeeds: (row.drivetrain_speeds as Listing["drivetrainSpeeds"]) ?? undefined,
+    wheelset: (row.wheelset as string) ?? undefined,
+    brakeType: (row.brake_type as Listing["brakeType"]) ?? undefined,
+    wheelDiameter: (row.wheel_diameter as Listing["wheelDiameter"]) ?? undefined,
+    suspensionType: (row.suspension_type as Listing["suspensionType"]) ?? undefined,
+    serialNumber: (row.serial_number as string) ?? undefined,
+    acceptsTrade: (row.accepts_trade as boolean) ?? undefined,
+    negotiable: (row.negotiable as boolean) ?? undefined,
+    priceCents: row.price_cents as number,
+    condition: row.condition as Listing["condition"],
+    city: row.city as string,
+    state: row.state as string,
+    photos: row.photos as string[],
+    whatsapp: row.whatsapp as string,
+    createdAt: row.created_at as string,
+    plan: row.plan as Listing["plan"],
+  };
+}
+
+function fromDbToStored(row: Record<string, unknown>): StoredListing {
+  return {
+    ...fromDb(row),
+    status: row.status as StoredListing["status"],
+    consentTimestamp: "",
+    consentTermsVersion: "",
+    consentIp: "",
+    ownerCpf: "",
+    ownershipDeclaredAt: "",
+    submitterIp: "",
+    submitterIpSource: "unknown",
+  };
+}
+
+export async function readSubmitted(): Promise<StoredListing[]> {
+  const { data } = await supabaseAdmin
+    .from("listings")
+    .select("*")
+    .order("created_at", { ascending: false });
+  return (data ?? []).map(fromDbToStored);
+}
+
+export async function appendListing(
+  listing: Listing,
+  consent: ConsentPayload
+): Promise<void> {
+  const { error } = await supabaseAdmin.from("listings").insert(toDb(listing));
+  if (error) throw new Error(error.message);
+
+  const cpfHash = createHash("sha256")
+    .update(consent.ownerCpf + process.env.APP_CPF_SALT!)
+    .digest("hex");
+
+  await supabaseAdmin.from("listing_consent_audit").insert({
+    listing_id: listing.id,
+    owner_cpf_hash: cpfHash,
+    submitter_ip: consent.submitterIp,
+    submitter_ip_source: consent.submitterIpSource,
+    consent_timestamp: consent.timestamp,
+    terms_version: consent.termsVersion,
+    consent_ip: consent.ip,
+    ownership_declared_at: consent.ownershipDeclaredAt,
+  });
+}
+
+export async function updateStatus(
   id: string,
   status: StoredListing["status"]
-): void {
-  const all = readSubmitted();
-  const idx = all.findIndex((l) => l.id === id);
-  if (idx !== -1) {
-    all[idx].status = status;
-    writeSubmitted(all);
-  }
+): Promise<void> {
+  await supabaseAdmin
+    .from("listings")
+    .update({
+      status,
+      ...(status === "published" ? { published_at: new Date().toISOString() } : {}),
+    })
+    .eq("id", id);
 }
 
-export function getAllListings(): Listing[] {
-  const published = readSubmitted()
-    .filter((l) => l.status === "published" && l.group === "bikes")
-    .map(({ status: _s, consentTimestamp: _ct, consentTermsVersion: _cv, consentIp: _ci, ownerCpf: _cpf, ownershipDeclaredAt: _od, submitterIp: _ip, submitterIpSource: _ips, ...listing }) => listing as Listing);
-  return [...mockListings, ...published];
+export async function getAllListings(): Promise<Listing[]> {
+  const { data, error } = await supabaseAdmin
+    .from("listings")
+    .select("*")
+    .eq("status", "published")
+    .eq("listing_group", "bikes")
+    .order("plan", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error || !data) return mockListings;
+  return [...mockListings, ...data.map(fromDb)];
 }
 
-export function getListingById(id: string): Listing | undefined {
+export async function getListingById(id: string): Promise<Listing | undefined> {
   if (!id.startsWith("s-")) {
     return mockListings.find((l) => l.id === id);
   }
-  const found = readSubmitted().find(
-    (l) => l.id === id && l.status === "published"
-  );
-  if (!found) return undefined;
-  const { status: _s, consentTimestamp: _ct, consentTermsVersion: _cv, consentIp: _ci, ownerCpf: _cpf, ownershipDeclaredAt: _od, submitterIp: _ip, submitterIpSource: _ips, ...listing } = found;
-  return listing as Listing;
+  const { data } = await supabaseAdmin
+    .from("listings")
+    .select("*")
+    .eq("id", id)
+    .eq("status", "published")
+    .single();
+  return data ? fromDb(data) : undefined;
 }

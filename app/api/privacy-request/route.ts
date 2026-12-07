@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   }
 
   const requestId = crypto.randomUUID();
-  appendPrivacyRequest({
+  await appendPrivacyRequest({
     id: requestId,
     type: parsed.data.type as PrivacyRequestType,
     email: parsed.data.email,

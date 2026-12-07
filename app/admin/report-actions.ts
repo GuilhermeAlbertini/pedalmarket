@@ -17,6 +17,6 @@ export async function setReportStatus(
   status: Report["status"]
 ): Promise<void> {
   await requireAdmin();
-  updateReportStatus(id, status);
+  await updateReportStatus(id, status);
   revalidatePath("/admin");
 }

@@ -1,40 +1,47 @@
-import fs from "fs";
-import path from "path";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import type { Report } from "@/types";
 
-const REPORTS_PATH = path.join(process.cwd(), "data", "reports.json");
-
-function ensureDir() {
-  const dir = path.dirname(REPORTS_PATH);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+function toDb(report: Report) {
+  return {
+    id: report.id,
+    listing_id: report.listingId,
+    reason: report.reason,
+    detail: report.detail ?? null,
+    reported_at: report.reportedAt,
+    reporter_ip: report.reporterIp,
+    reporter_ip_source: report.reporterIpSource,
+    status: report.status,
+  };
 }
 
-export function readReports(): Report[] {
-  ensureDir();
-  if (!fs.existsSync(REPORTS_PATH)) return [];
-  try {
-    return JSON.parse(fs.readFileSync(REPORTS_PATH, "utf-8")) as Report[];
-  } catch {
-    return [];
-  }
+function fromDb(row: Record<string, unknown>): Report {
+  return {
+    id: row.id as string,
+    listingId: row.listing_id as string,
+    reason: row.reason as Report["reason"],
+    detail: (row.detail as string) ?? undefined,
+    reportedAt: row.reported_at as string,
+    reporterIp: row.reporter_ip as string,
+    reporterIpSource: row.reporter_ip_source as Report["reporterIpSource"],
+    status: row.status as Report["status"],
+  };
 }
 
-export function writeReports(reports: Report[]): void {
-  ensureDir();
-  fs.writeFileSync(REPORTS_PATH, JSON.stringify(reports, null, 2), "utf-8");
+export async function readReports(): Promise<Report[]> {
+  const { data } = await supabaseAdmin
+    .from("reports")
+    .select("*")
+    .order("reported_at", { ascending: false });
+  return (data ?? []).map(fromDb);
 }
 
-export function appendReport(report: Report): void {
-  const all = readReports();
-  all.push(report);
-  writeReports(all);
+export async function appendReport(report: Report): Promise<void> {
+  await supabaseAdmin.from("reports").insert(toDb(report));
 }
 
-export function updateReportStatus(id: string, status: Report["status"]): void {
-  const all = readReports();
-  const idx = all.findIndex((r) => r.id === id);
-  if (idx !== -1) {
-    all[idx].status = status;
-    writeReports(all);
-  }
+export async function updateReportStatus(
+  id: string,
+  status: Report["status"]
+): Promise<void> {
+  await supabaseAdmin.from("reports").update({ status }).eq("id", id);
 }

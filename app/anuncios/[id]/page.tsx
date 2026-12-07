@@ -82,7 +82,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const listing = listings.find((l) => l.id === id) ?? getListingById(id);
+  const listing = listings.find((l) => l.id === id) ?? await getListingById(id);
   if (!listing) return {};
 
   const title = listing.title;
@@ -116,7 +116,7 @@ export default async function ListingDetailPage({ params }: { params: Params }) 
 
   if (!/^(?:\d+|s-\d+-[a-f0-9]{8,})$/.test(id)) notFound();
 
-  const listing = listings.find((l) => l.id === id) ?? getListingById(id);
+  const listing = listings.find((l) => l.id === id) ?? await getListingById(id);
   if (!listing) notFound();
 
   const groupInfo = findBySlug(listing.group);

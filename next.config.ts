@@ -6,7 +6,7 @@ const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://placehold.co https://*.imgur.com https://*.googleusercontent.com https://*.unsplash.com",
+  "img-src 'self' data: blob: https://placehold.co https://*.imgur.com https://*.googleusercontent.com https://*.unsplash.com https://*.supabase.co",
   "font-src 'self' data: https://fonts.gstatic.com",
   `connect-src 'self' https:${isDev ? " ws: wss:" : ""}`,
   "frame-src 'none'",
@@ -50,6 +50,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "i.imgur.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
       { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "*.supabase.co" },
     ],
   },
   async headers() {

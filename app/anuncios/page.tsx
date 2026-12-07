@@ -172,7 +172,7 @@ export default async function AnunciosPage({
 
   const page = Math.max(1, parseInt(flat.page || "1", 10));
 
-  const allListings = getAllListings();
+  const allListings = await getAllListings();
   const uniqueStates = [...new Set(allListings.map((l) => l.state))].sort();
   const uniqueBrands = [...new Set(allListings.map((l) => l.brand))].sort();
   const results = applyFilters(allListings, flat);
