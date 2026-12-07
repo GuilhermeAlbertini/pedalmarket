@@ -1,0 +1,35 @@
+"use server";
+
+import { z } from "zod";
+import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { updateStatus, LISTING_ID_REGEX } from "@/lib/store";
+import { verifyAdminCookie } from "@/lib/admin-auth";
+import type { StoredListing } from "@/lib/store";
+
+const statusSchema = z.object({
+  id: z.string().regex(LISTING_ID_REGEX),
+  status: z.enum(["pending", "published", "rejected"]),
+});
+
+async function requireAdmin(): Promise<void> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("pm_admin_token")?.value;
+  const isValid = await verifyAdminCookie(token);
+  if (!isValid) throw new Error("Unauthorized");
+}
+
+export async function setListingStatus(
+  id: string,
+  status: StoredListing["status"]
+): Promise<void> {
+  await requireAdmin();
+
+  const parsed = statusSchema.safeParse({ id, status });
+  if (!parsed.success) throw new Error("Invalid input");
+
+  updateStatus(parsed.data.id, parsed.data.status);
+  revalidatePath("/admin");
+  revalidatePath("/anuncios");
+  revalidatePath(`/anuncios/${id}`);
+}

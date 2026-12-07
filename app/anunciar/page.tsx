@@ -1,0 +1,843 @@
+"use client";
+
+import { useState, useTransition, type ChangeEvent, type FocusEvent, type FormEvent } from "react";
+import Link from "next/link";
+import { z } from "zod";
+import { categoryGroups } from "@/lib/data/categories";
+import { plans } from "@/lib/data/plans";
+import { submitListing } from "./actions";
+import type { PlanSlug } from "@/types";
+
+const BR_STATES = [
+  "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA",
+  "MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN",
+  "RS","RO","RR","SC","SP","SE","TO",
+];
+
+const CURRENT_YEAR = new Date().getFullYear();
+
+const ALLOWED_PHOTO_HOSTS_RE = /\.(imgur\.com|googleusercontent\.com|unsplash\.com)$|^placehold\.co$/;
+
+function isAllowedImageUrl(val: string): boolean {
+  try {
+    const u = new URL(val);
+    return u.protocol === "https:" && ALLOWED_PHOTO_HOSTS_RE.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+const optionalUrl = z.string().refine(
+  (val) => {
+    if (val.trim() === "") return true;
+    return isAllowedImageUrl(val);
+  },
+  { message: "Apenas URLs https:// de Imgur, Google Fotos ou Unsplash" }
+);
+
+const formSchema = z
+  .object({
+    grupoCategoria: z.string().min(1, "Selecione o tipo de item"),
+    subcategoria:   z.string().min(1, "Selecione a categoria"),
+    titulo:         z.string().min(5, "Mínimo de 5 caracteres").max(120, "Máximo de 120 caracteres"),
+    descricao:      z.string().min(20, "Mínimo de 20 caracteres"),
+    marca:          z.string().min(1, "Obrigatório"),
+    modelo:         z.string().min(1, "Obrigatório"),
+    ano:            z.coerce.number().int().min(1980, "Mínimo 1980").max(CURRENT_YEAR, `Máximo ${CURRENT_YEAR}`),
+    tamanho:        z.string().optional(),
+    material:       z.string().optional(),
+    grupo:          z.string().optional(),
+    rodas:          z.string().optional(),
+    brakeType:      z.string().optional(),
+    wheelDiameter:  z.string().optional(),
+    suspensionType: z.string().optional(),
+    numeroSerie:    z.string().min(3, "Mínimo 3 caracteres"),
+    condicao:       z.string().min(1, "Selecione a condição"),
+    preco:          z.coerce.number().positive("Deve ser maior que R$ 0"),
+    cidade:         z.string().min(1, "Obrigatório"),
+    estado:         z.string().min(1, "Selecione o estado"),
+    foto1:          z.string().min(1, "Pelo menos uma foto é obrigatória").refine(
+                      isAllowedImageUrl,
+                      "Apenas URLs https:// de Imgur, Google Fotos ou Unsplash"
+                    ),
+    foto2:          optionalUrl,
+    foto3:          optionalUrl,
+    whatsapp:       z
+      .string()
+      .regex(/^\d{10,11}$/, "10 ou 11 dígitos com DDD")
+      .refine(
+        (val) => parseInt(val.slice(0, 2), 10) >= 11,
+        { message: "DDD inválido" }
+      )
+      .refine(
+        (val) => !val.split("").every((c) => c === val[0]),
+        { message: "Número de WhatsApp inválido" }
+      ),
+    cpf:              z.string().regex(/^\d{11}$/, "CPF deve ter 11 dígitos").refine(
+                        (val) => {
+                          if (/^(\d)\1{10}$/.test(val)) return false;
+                          let s = 0;
+                          for (let i = 0; i < 9; i++) s += parseInt(val[i]) * (10 - i);
+                          let r = (s * 10) % 11; if (r >= 10) r = 0;
+                          if (r !== parseInt(val[9])) return false;
+                          s = 0;
+                          for (let i = 0; i < 10; i++) s += parseInt(val[i]) * (11 - i);
+                          r = (s * 10) % 11; if (r >= 10) r = 0;
+                          return r === parseInt(val[10]);
+                        },
+                        "CPF inválido"
+                      ),
+    ownershipDeclared: z.boolean().refine((v) => v === true, "Declaração obrigatória"),
+    termsAccepted:    z.boolean().refine((v) => v === true, "Aceite dos termos é obrigatório"),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.tamanho?.trim())
+      ctx.addIssue({ code: "custom", path: ["tamanho"], message: "Obrigatório" });
+    if (!data.material?.trim())
+      ctx.addIssue({ code: "custom", path: ["material"], message: "Selecione o material" });
+    if (!data.grupo?.trim())
+      ctx.addIssue({ code: "custom", path: ["grupo"], message: "Obrigatório" });
+    if (!data.rodas?.trim())
+      ctx.addIssue({ code: "custom", path: ["rodas"], message: "Obrigatório" });
+  });
+
+type FormFields = {
+  grupoCategoria: string; subcategoria: string;
+  titulo: string; descricao: string;
+  marca: string; modelo: string; ano: string;
+  tamanho: string; material: string; grupo: string; rodas: string;
+  brakeType: string; wheelDiameter: string; suspensionType: string;
+  groupsetTier: string; drivetrainSpeeds: string;
+  acceptsTrade: boolean; negotiable: boolean;
+  numeroSerie: string;
+  condicao: string;
+  preco: string; cidade: string; estado: string;
+  foto1: string; foto2: string; foto3: string; whatsapp: string;
+  cpf: string;
+  ownershipDeclared: boolean;
+  termsAccepted: boolean;
+};
+type FieldKey = keyof FormFields;
+
+const EMPTY: FormFields = {
+  grupoCategoria: "bikes", subcategoria: "",
+  titulo: "", descricao: "",
+  marca: "", modelo: "", ano: "",
+  tamanho: "", material: "", grupo: "", rodas: "",
+  brakeType: "", wheelDiameter: "", suspensionType: "",
+  groupsetTier: "", drivetrainSpeeds: "",
+  acceptsTrade: false, negotiable: false,
+  numeroSerie: "",
+  condicao: "",
+  preco: "", cidade: "", estado: "",
+  foto1: "", foto2: "", foto3: "", whatsapp: "",
+  cpf: "",
+  ownershipDeclared: false,
+  termsAccepted: false,
+};
+
+const labelCls = "block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide";
+
+function inputCls(e?: string) {
+  return `w-full bg-white border text-[#0F172A] text-base sm:text-sm rounded-lg px-3 h-11 focus:outline-none placeholder:text-slate-400 transition-colors ${
+    e ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-[#F97316]"
+  }`;
+}
+function selectCls(e?: string) {
+  return `w-full bg-white border text-[#0F172A] text-base sm:text-sm rounded-lg px-3 h-11 focus:outline-none transition-colors ${
+    e ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-[#F97316]"
+  }`;
+}
+function textareaCls(e?: string) {
+  return `w-full bg-white border text-[#0F172A] text-base sm:text-sm rounded-lg px-3 py-3 min-h-[100px] resize-y focus:outline-none placeholder:text-slate-400 transition-colors ${
+    e ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-[#F97316]"
+  }`;
+}
+
+function FieldError({ msg }: { msg?: string }) {
+  if (!msg) return null;
+  return (
+    <p className="mt-1.5 text-xs text-red-500 flex items-center gap-1">
+      <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+      </svg>
+      {msg}
+    </p>
+  );
+}
+
+function Field({ label, error, children, id }: { label: string; error?: string; children: React.ReactNode; id?: string }) {
+  return (
+    <div>
+      <label htmlFor={id} className={labelCls}>{label}</label>
+      {children}
+      <FieldError msg={error} />
+    </div>
+  );
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="text-base font-black text-[#0F172A] border-b border-slate-200 pb-3 mb-5">
+      {children}
+    </h2>
+  );
+}
+
+const planBg: Record<PlanSlug, string> = {
+  free: "border-slate-300",
+  featured: "border-[#F97316]",
+  store: "border-amber-500",
+};
+
+const planCta: Record<PlanSlug, string> = {
+  free: "Gratuito",
+  featured: "Destaque — R$ 29,90",
+  store: "Loja — R$ 99,90/mês",
+};
+
+export default function AnunciarPage() {
+  const [submitted, setSubmitted] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<PlanSlug>("free");
+  const [fields, setFields] = useState<FormFields>(EMPTY);
+  const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const parsed = formSchema.safeParse(fields);
+  const ferr = parsed.success ? {} : parsed.error.flatten().fieldErrors;
+
+  function err(k: FieldKey): string | undefined {
+    if (!touched[k] && !submitAttempted) return undefined;
+    return (ferr as Record<string, string[] | undefined>)[k]?.[0];
+  }
+
+  function onChange(e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
+    const { name, value } = e.target;
+    setFields((prev) => {
+      const next = { ...prev, [name]: value };
+      // Reset subcategory when group changes
+      if (name === "grupoCategoria") next.subcategoria = "";
+      return next;
+    });
+  }
+  function onBlur(e: FocusEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
+    setTouched((prev) => ({ ...prev, [e.target.name]: true }));
+  }
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSubmitAttempted(true);
+    setServerError(null);
+    if (!parsed.success) return;
+    startTransition(async () => {
+      const result = await submitListing({ ...fields, plano: selectedPlan });
+      if (result.ok) {
+        setSubmitted(true);
+      } else {
+        setServerError(result.error);
+      }
+    });
+  }
+
+  const selectedGroup = categoryGroups[0];
+  const isInvalid = !parsed.success;
+
+  if (submitted) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center gap-6">
+        <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-500 flex items-center justify-center">
+          <svg className="w-8 h-8 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black mb-2 text-[#0F172A]">Anúncio criado com sucesso!</h1>
+          <p className="text-slate-500 text-sm sm:text-base max-w-sm mx-auto">
+            Seu anúncio foi publicado com o plano{" "}
+            <span className="text-[#0F172A] font-semibold">{planCta[selectedPlan]}</span>
+            . Em breve compradores entrarão em contato pelo WhatsApp.
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
+          <Link
+            href="/anuncios"
+            className="flex-1 text-center bg-[#F97316] text-white font-bold text-sm h-11 flex items-center justify-center rounded-xl hover:bg-[#EA6C04] transition-colors"
+          >
+            Ver anúncios
+          </Link>
+          <button
+            onClick={() => { setSubmitted(false); setFields(EMPTY); setTouched({}); setSubmitAttempted(false); }}
+            className="flex-1 border border-slate-200 text-[#0F172A] text-sm font-semibold h-11 rounded-xl hover:bg-slate-50 transition-colors"
+          >
+            Criar outro
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <div className="mb-8">
+        <h1 className="text-2xl sm:text-3xl font-black mb-1 text-[#0F172A]">Publicar anúncio</h1>
+        <p className="text-slate-500 text-sm">
+          Preencha os dados da bike para atrair compradores.
+        </p>
+      </div>
+
+      {submitAttempted && isInvalid && (
+        <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600">
+          <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+          Corrija os campos destacados antes de publicar.
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
+        {/* Categoria */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+          <SectionTitle>Categoria</SectionTitle>
+          <Field label="Tipo de bike" error={err("subcategoria")}>
+            <select
+              name="subcategoria"
+              value={fields.subcategoria}
+              onChange={onChange}
+              onBlur={onBlur}
+              className={selectCls(err("subcategoria"))}
+            >
+              <option value="">Selecione a categoria</option>
+              {selectedGroup.subcategories.map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s.icon} {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </section>
+
+        {/* Sobre o item */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+          <SectionTitle>Sobre o item</SectionTitle>
+          <div className="flex flex-col gap-4">
+            <Field label="Título do anúncio" error={err("titulo")} id="field-titulo">
+              <input
+                type="text"
+                id="field-titulo"
+                name="titulo"
+                value={fields.titulo}
+                onChange={onChange}
+                onBlur={onBlur}
+                className={inputCls(err("titulo"))}
+                placeholder="Ex: Trek Émonda SL 6 Disc 2022"
+                autoComplete="off"
+              />
+            </Field>
+
+            <Field label="Descrição" error={err("descricao")}>
+              <textarea
+                name="descricao"
+                value={fields.descricao}
+                onChange={onChange}
+                onBlur={onBlur}
+                className={textareaCls(err("descricao"))}
+                placeholder="Descreva o estado do item, histórico de uso, acessórios incluídos..."
+              />
+            </Field>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Field label="Marca" error={err("marca")}>
+                <input
+                  type="text"
+                  name="marca"
+                  value={fields.marca}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={inputCls(err("marca"))}
+                  placeholder="Ex: Trek, Specialized, Scott..."
+                  autoComplete="off"
+                />
+              </Field>
+              <Field label="Modelo" error={err("modelo")}>
+                <input
+                  type="text"
+                  name="modelo"
+                  value={fields.modelo}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={inputCls(err("modelo"))}
+                  placeholder="Ex: Dura-Ace PD-R9100"
+                  autoComplete="off"
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Field label="Ano" error={err("ano")}>
+                <input
+                  type="number"
+                  name="ano"
+                  value={fields.ano}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={inputCls(err("ano"))}
+                  placeholder="Ex: 2023"
+                  min={1980}
+                  max={CURRENT_YEAR}
+                  inputMode="numeric"
+                />
+              </Field>
+
+              <Field label="Condição" error={err("condicao")}>
+                <select
+                  name="condicao"
+                  value={fields.condicao}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={selectCls(err("condicao"))}
+                >
+                  <option value="">Selecione</option>
+                  <option value="novo">Novo</option>
+                  <option value="usado_excelente">Ótimo</option>
+                  <option value="usado_bom">Bom</option>
+                  <option value="usado_regular">Regular</option>
+                </select>
+              </Field>
+            </div>
+
+            {/* Bike fields */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Field label="Tamanho do quadro" error={err("tamanho")}>
+                <input
+                  type="text"
+                  name="tamanho"
+                  value={fields.tamanho}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={inputCls(err("tamanho"))}
+                  placeholder="Ex: 54, M, L, 17..."
+                />
+              </Field>
+              <Field label="Material do quadro" error={err("material")}>
+                <select
+                  name="material"
+                  value={fields.material}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={selectCls(err("material"))}
+                >
+                  <option value="">Selecione</option>
+                  <option value="carbono">Carbono</option>
+                  <option value="aluminio">Alumínio</option>
+                  <option value="aco">Aço</option>
+                  <option value="titanio">Titânio</option>
+                  <option value="outro">Outro</option>
+                </select>
+              </Field>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Field label="Grupo / Câmbio" error={err("grupo")}>
+                <input
+                  type="text"
+                  name="grupo"
+                  value={fields.grupo}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={inputCls(err("grupo"))}
+                  placeholder="Ex: Shimano Ultegra R8000"
+                />
+              </Field>
+              <Field label="Rodas / Aro" error={err("rodas")}>
+                <input
+                  type="text"
+                  name="rodas"
+                  value={fields.rodas}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={inputCls(err("rodas"))}
+                  placeholder="Ex: Bontrager Paradigm Elite"
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Field label="Tipo de freio" error={err("brakeType")}>
+                <select name="brakeType" value={fields.brakeType} onChange={onChange} onBlur={onBlur} className={selectCls(err("brakeType"))}>
+                  <option value="">Selecione</option>
+                  <option value="disco_hidraulico">Disco hidráulico</option>
+                  <option value="disco_mecanico">Disco mecânico</option>
+                  <option value="rim_brake">Rim brake (pista/aero)</option>
+                  <option value="outro">Outro</option>
+                </select>
+              </Field>
+              <Field label="Aro / Diâmetro" error={err("wheelDiameter")}>
+                <select name="wheelDiameter" value={fields.wheelDiameter} onChange={onChange} onBlur={onBlur} className={selectCls(err("wheelDiameter"))}>
+                  <option value="">Selecione</option>
+                  <option value="700c">700c (Estrada/Gravel)</option>
+                  <option value="650b">650b (Gravel plus)</option>
+                  <option value="29">29&quot; (MTB)</option>
+                  <option value="27_5">27.5&quot; (MTB)</option>
+                  <option value="26">26&quot; (MTB legacy)</option>
+                  <option value="20">20&quot; (BMX/Infantil)</option>
+                  <option value="outro">Outro</option>
+                </select>
+              </Field>
+              <Field label="Suspensão" error={err("suspensionType")}>
+                <select name="suspensionType" value={fields.suspensionType} onChange={onChange} onBlur={onBlur} className={selectCls(err("suspensionType"))}>
+                  <option value="">Selecione</option>
+                  <option value="rigida">Rígida</option>
+                  <option value="hardtail">Hardtail</option>
+                  <option value="dianteira_only">Só dianteira</option>
+                  <option value="full_suspension">Full suspension</option>
+                </select>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Field label="Nível do grupo" error={err("groupsetTier")}>
+                <select name="groupsetTier" value={fields.groupsetTier} onChange={onChange} onBlur={onBlur} className={selectCls(err("groupsetTier"))}>
+                  <option value="">Selecione (opcional)</option>
+                  <option value="entry">Entrada (Tourney, Claris, Sora)</option>
+                  <option value="mid">Médio (Tiagra, 105, GRX 400)</option>
+                  <option value="high">Alto desempenho (Ultegra, GRX 810)</option>
+                  <option value="top">Topo de linha (Dura-Ace, SRAM Red)</option>
+                </select>
+              </Field>
+              <Field label="Velocidades" error={err("drivetrainSpeeds")}>
+                <select name="drivetrainSpeeds" value={fields.drivetrainSpeeds} onChange={onChange} onBlur={onBlur} className={selectCls(err("drivetrainSpeeds"))}>
+                  <option value="">Selecione (opcional)</option>
+                  {["13","12","11","10","9","8","7","1"].map((v) => (
+                    <option key={v} value={v}>{v} velocidades</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <div className="flex flex-col gap-1 pt-1">
+              <label className="flex items-center gap-3 cursor-pointer min-h-[44px] py-1">
+                <input
+                  type="checkbox"
+                  checked={fields.acceptsTrade}
+                  onChange={(e) => setFields((f) => ({ ...f, acceptsTrade: e.target.checked }))}
+                  className="h-5 w-5 rounded border-slate-300 accent-[#F97316] flex-shrink-0"
+                />
+                <span className="text-sm text-slate-700">Aceito troca (pode propor troca ao entrar em contato)</span>
+              </label>
+              <label className="flex items-center gap-3 cursor-pointer min-h-[44px] py-1">
+                <input
+                  type="checkbox"
+                  checked={fields.negotiable}
+                  onChange={(e) => setFields((f) => ({ ...f, negotiable: e.target.checked }))}
+                  className="h-5 w-5 rounded border-slate-300 accent-[#F97316] flex-shrink-0"
+                />
+                <span className="text-sm text-slate-700">Valor negociável</span>
+              </label>
+            </div>
+
+            <Field label="Número de série" error={err("numeroSerie")} id="field-numeroSerie">
+              <input
+                type="text"
+                id="field-numeroSerie"
+                name="numeroSerie"
+                value={fields.numeroSerie}
+                onChange={onChange}
+                onBlur={onBlur}
+                className={inputCls(err("numeroSerie"))}
+                placeholder="Ex: WTU123456789 (encontrado no quadro ou nota fiscal)"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+              <p className="text-xs text-slate-400 mt-1">Exibido publicamente no anúncio para segurança do comprador</p>
+            </Field>
+          </div>
+        </section>
+
+        {/* Valor e localização */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+          <SectionTitle>Valor e localização</SectionTitle>
+          <div className="flex flex-col gap-4">
+            <Field label="Preço (R$)" error={err("preco")}>
+              <input
+                type="number"
+                name="preco"
+                value={fields.preco}
+                onChange={onChange}
+                onBlur={onBlur}
+                className={inputCls(err("preco"))}
+                placeholder="Ex: 3500"
+                min={0}
+                step={1}
+                inputMode="decimal"
+              />
+            </Field>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Field label="Cidade" error={err("cidade")}>
+                <input
+                  type="text"
+                  name="cidade"
+                  value={fields.cidade}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={inputCls(err("cidade"))}
+                  placeholder="Ex: São Paulo"
+                />
+              </Field>
+              <Field label="Estado" error={err("estado")}>
+                <select
+                  name="estado"
+                  value={fields.estado}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  className={selectCls(err("estado"))}
+                >
+                  <option value="">Selecione o estado</option>
+                  {BR_STATES.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </div>
+        </section>
+
+        {/* Fotos */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+          <SectionTitle>Fotos</SectionTitle>
+          <p className="text-xs text-slate-500 mb-4">
+            Insira URLs https:// diretas das fotos. Hosts aceitos: Imgur (i.imgur.com), Google Fotos (lh3.googleusercontent.com) ou Unsplash (images.unsplash.com).
+          </p>
+          <div className="flex flex-col gap-3">
+            <Field label="URL da foto 1 (obrigatória)" error={err("foto1")}>
+              <input
+                type="url"
+                name="foto1"
+                value={fields.foto1}
+                onChange={onChange}
+                onBlur={onBlur}
+                className={inputCls(err("foto1"))}
+                placeholder="https://..."
+              />
+            </Field>
+            <Field label="URL da foto 2 (opcional)" error={err("foto2")}>
+              <input
+                type="url"
+                name="foto2"
+                value={fields.foto2}
+                onChange={onChange}
+                onBlur={onBlur}
+                className={inputCls(err("foto2"))}
+                placeholder="https://..."
+              />
+            </Field>
+            <Field label="URL da foto 3 (opcional)" error={err("foto3")}>
+              <input
+                type="url"
+                name="foto3"
+                value={fields.foto3}
+                onChange={onChange}
+                onBlur={onBlur}
+                className={inputCls(err("foto3"))}
+                placeholder="https://..."
+              />
+            </Field>
+          </div>
+        </section>
+
+        {/* Contato */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+          <SectionTitle>Contato</SectionTitle>
+          <Field label="WhatsApp (somente números)" error={err("whatsapp")} id="field-whatsapp">
+            <input
+              type="tel"
+              id="field-whatsapp"
+              name="whatsapp"
+              value={fields.whatsapp}
+              onChange={onChange}
+              onBlur={onBlur}
+              className={inputCls(err("whatsapp"))}
+              placeholder="Ex: 11999990001"
+              inputMode="tel"
+              autoComplete="tel"
+            />
+          </Field>
+          <p className="text-xs text-slate-500 mt-2">
+            O comprador entrará em contato diretamente por esse número. Inclua DDD.
+          </p>
+        </section>
+
+        {/* Plano */}
+        <section>
+          <h2 className="text-base font-black mb-1 text-[#0F172A]">Escolha seu plano</h2>
+          <p className="text-sm text-slate-500 mb-5">
+            Você pode começar gratuitamente e fazer upgrade depois.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {plans.map((plan) => {
+              const isSelected = selectedPlan === plan.slug;
+              const isFree = plan.priceCents === 0;
+              const isStore = plan.slug === "store";
+              const price = isFree
+                ? "Grátis"
+                : (plan.priceCents / 100).toLocaleString("pt-BR", {
+                    style: "currency",
+                    currency: "BRL",
+                  });
+
+              return (
+                <button
+                  key={plan.slug}
+                  type="button"
+                  onClick={() => setSelectedPlan(plan.slug)}
+                  className={`relative text-left rounded-2xl p-5 border-2 transition-all bg-white ${
+                    isSelected ? planBg[plan.slug] : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  {isSelected && (
+                    <span className="absolute top-3 right-3 w-5 h-5 rounded-full bg-[#F97316] flex items-center justify-center">
+                      <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </span>
+                  )}
+                  {plan.recommended && (
+                    <span className="inline-block bg-[#F97316] text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest mb-2">
+                      Mais popular
+                    </span>
+                  )}
+                  <p className="font-black text-base mb-0.5 text-[#0F172A]">{plan.name}</p>
+                  <p className="text-xl font-black text-[#1E3A5F]">
+                    {price}
+                    {!isFree && (
+                      <span className="text-xs font-normal text-slate-500 ml-1">
+                        {isStore ? "/mês" : "/anúncio"}
+                      </span>
+                    )}
+                  </p>
+                  <ul className="mt-3 flex flex-col gap-1.5">
+                    {plan.perks.slice(0, 3).map((p) => (
+                      <li key={p} className="text-xs text-slate-500 flex gap-1.5 items-start">
+                        <span className="text-[#C2600A] mt-0.5">✓</span>
+                        {p}
+                      </li>
+                    ))}
+                    {plan.perks.length > 3 && (
+                      <li className="text-xs text-slate-500">
+                        + {plan.perks.length - 3} mais benefícios
+                      </li>
+                    )}
+                  </ul>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Dados legais */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+          <SectionTitle>Identificação e declarações legais</SectionTitle>
+          <div className="flex flex-col gap-4">
+            <Field label="CPF do anunciante (somente números)" error={err("cpf")} id="field-cpf">
+              <input
+                type="text"
+                id="field-cpf"
+                name="cpf"
+                value={fields.cpf}
+                inputMode="numeric"
+                maxLength={11}
+                onChange={(e) => setFields((f) => ({ ...f, cpf: e.target.value.replace(/\D/g, "") }))}
+                onBlur={onBlur}
+                className={inputCls(err("cpf"))}
+                placeholder="Apenas os 11 dígitos, sem pontos ou traços"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+              <p className="text-xs text-slate-400 mt-1">Nunca exibido publicamente. Exigido por lei para prevenir receptação (Art. 180 CP).</p>
+            </Field>
+
+            <div className="flex items-start gap-3 pt-1 min-h-[44px]">
+              <input
+                type="checkbox"
+                id="ownershipDeclared"
+                checked={fields.ownershipDeclared}
+                onChange={(e) => setFields((f) => ({ ...f, ownershipDeclared: e.target.checked }))}
+                className="mt-0.5 h-5 w-5 rounded border-slate-300 accent-[#F97316] flex-shrink-0"
+              />
+              <label htmlFor="ownershipDeclared" className="text-sm text-slate-600 leading-relaxed cursor-pointer">
+                Declaro, sob penas da lei, que sou o legítimo proprietário deste item e que ele não é produto de roubo, furto ou qualquer ilícito penal (<strong>Código Penal, Art. 180</strong>).
+              </label>
+            </div>
+            {submitAttempted && !fields.ownershipDeclared && (
+              <p className="text-xs text-red-500 -mt-2">Declaração obrigatória</p>
+            )}
+
+            <p className="text-xs text-slate-500 mt-1">
+              Em caso de ordem judicial, CPF e dados de conexão (IP) poderão ser compartilhados com autoridades policiais conforme LGPD art. 7º, VI e Marco Civil art. 15.
+            </p>
+
+            <div className="flex items-start gap-3 min-h-[44px]">
+              <input
+                type="checkbox"
+                id="termsAccepted"
+                checked={fields.termsAccepted}
+                onChange={(e) => setFields((f) => ({ ...f, termsAccepted: e.target.checked }))}
+                className="mt-0.5 h-5 w-5 rounded border-slate-300 accent-[#F97316] flex-shrink-0"
+              />
+              <label htmlFor="termsAccepted" className="text-sm text-slate-600 leading-relaxed cursor-pointer">
+                Li e aceito os{" "}
+                <a href="/termos-de-uso" target="_blank" className="text-[#1E3A5F] underline hover:text-[#C2600A]">
+                  Termos de Uso
+                </a>{" "}
+                e a{" "}
+                <a href="/politica-de-privacidade" target="_blank" className="text-[#1E3A5F] underline hover:text-[#C2600A]">
+                  Política de Privacidade
+                </a>
+                .
+              </label>
+            </div>
+            {submitAttempted && !fields.termsAccepted && (
+              <p className="text-xs text-red-500 -mt-2">Aceite dos termos é obrigatório</p>
+            )}
+          </div>
+        </section>
+
+        {/* Server error */}
+        {serverError && (
+          <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600">
+            <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            {serverError}
+          </div>
+        )}
+
+        {/* Submit */}
+        <button
+          type="submit"
+          disabled={isPending || (submitAttempted && isInvalid) || !fields.termsAccepted || !fields.ownershipDeclared}
+          className={`w-full h-12 font-black text-base rounded-xl transition-colors ${
+            isPending
+              ? "bg-[#F97316]/60 text-white cursor-wait"
+              : (submitAttempted && isInvalid) || !fields.termsAccepted || !fields.ownershipDeclared
+              ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+              : "bg-[#F97316] text-white hover:bg-[#EA6C04]"
+          }`}
+        >
+          {isPending
+            ? "Publicando..."
+            : `Publicar anúncio — ${
+                selectedPlan === "free"
+                  ? "Grátis"
+                  : selectedPlan === "featured"
+                  ? "Plano Destaque"
+                  : "Plano Loja"
+              }`}
+        </button>
+      </form>
+    </div>
+  );
+}

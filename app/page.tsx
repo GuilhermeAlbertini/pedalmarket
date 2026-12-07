@@ -1,65 +1,196 @@
-import Image from "next/image";
+import Link from "next/link";
+import { categoryGroups } from "@/lib/data/categories";
+import { listings } from "@/lib/data/listings";
+import ListingCard from "@/components/ListingCard";
 
-export default function Home() {
+export default function HomePage() {
+  const featured = listings.filter((l) => l.plan !== "free").slice(0, 4);
+  const totalListings = listings.length;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <>
+      <main className="flex-1">
+        {/* Hero */}
+        <section className="relative overflow-hidden bg-[#1E3A5F] py-14 sm:py-24">
+          <div
+            className="absolute inset-0 opacity-10 pointer-events-none"
+            style={{
+              backgroundImage:
+                "radial-gradient(ellipse 80% 50% at 50% -20%, #F97316, transparent)",
+            }}
+          />
+          <div className="relative max-w-4xl mx-auto px-4 sm:px-6 text-center">
+            <span className="inline-block bg-[#F97316]/15 text-[#C2600A] text-xs font-semibold px-3 py-1 rounded-full mb-5 uppercase tracking-widest border border-[#F97316]/30">
+              Marketplace de ciclismo
+            </span>
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black leading-tight tracking-tight mb-4 text-white">
+              Compre e venda{" "}
+              <span className="text-[#F97316]">bikes</span>
+              <br />
+              direto com quem pedala
+            </h1>
+            <p className="text-white/60 text-base sm:text-xl max-w-xl mx-auto mb-8">
+              Road, TT, Gravel, MTB, Urbana e mais. Contato direto pelo WhatsApp.
+              Sem comissão. Anuncie grátis ou destaque por R$&nbsp;29,90.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Link
+                href="/anuncios"
+                className="bg-[#F97316] text-white font-bold text-base h-12 flex items-center justify-center px-8 rounded-xl hover:bg-[#EA6C04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1E3A5F] transition-colors"
+              >
+                Ver todos os anúncios
+              </Link>
+              <Link
+                href="/anunciar"
+                className="border border-white/25 text-white font-semibold text-base h-12 flex items-center justify-center px-8 rounded-xl hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1E3A5F] transition-colors"
+              >
+                Anunciar meu item
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* Social proof */}
+        <section className="py-5 sm:py-6 border-y border-slate-200 bg-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-16">
+              {[
+                { value: `${totalListings}+`, label: "bikes anunciadas" },
+                { value: "27", label: "estados" },
+                { value: "0%", label: "de comissão" },
+              ].map(({ value, label }) => (
+                <div key={label} className="flex flex-col items-center">
+                  <span className="text-2xl sm:text-3xl font-black text-[#1E3A5F]">{value}</span>
+                  <span className="text-xs text-slate-500 mt-0.5">{label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Categorias */}
+        <section className="py-10 sm:py-14 bg-[#F1F5F9]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <h2 className="text-xl sm:text-2xl font-black mb-5 text-[#0F172A]">
+              Navegar por categoria
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {categoryGroups[0].subcategories.map((sub) => (
+                <Link
+                  key={sub.slug}
+                  href={`/categorias/${sub.slug}`}
+                  className="flex flex-col gap-3 p-4 sm:p-5 rounded-xl bg-white border border-slate-200 hover:border-[#F97316]/50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] transition-all"
+                >
+                  <span className="text-2xl sm:text-3xl">{sub.icon}</span>
+                  <p className="text-sm font-black text-[#0F172A]">{sub.name}</p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Anúncios em destaque — só renderiza se houver */}
+        {featured.length > 0 && (
+          <section className="py-10 sm:py-14 bg-white">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6">
+              <div className="flex items-center justify-between mb-5">
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-black text-[#0F172A]">
+                    Anúncios em{" "}
+                    <span className="text-[#C2600A]">destaque</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Vendedores com plano pago aparecem primeiro</p>
+                </div>
+                <Link
+                  href="/anuncios"
+                  className="text-sm text-[#C2600A] hover:text-[#EA6C04] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded"
+                >
+                  Ver todos →
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                {featured.map((listing, i) => (
+                  <ListingCard key={listing.id} listing={listing} priority={i < 2} />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Anúncios recentes */}
+        <section className="py-10 sm:py-14 bg-[#F1F5F9]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-xl sm:text-2xl font-black text-[#0F172A]">
+                Adicionados recentemente
+              </h2>
+              <Link
+                href="/anuncios"
+                className="text-sm text-[#C2600A] hover:text-[#C2600A] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded"
+              >
+                Ver todos →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {listings
+                .filter((l) => l.plan === "free")
+                .slice(0, 8)
+                .map((listing) => (
+                  <ListingCard key={listing.id} listing={listing} />
+                ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Guia de compra */}
+        <section className="py-10 sm:py-14 bg-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <div className="rounded-2xl bg-[#1E3A5F] border border-[#1E3A5F] p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-8">
+              <span className="text-4xl flex-shrink-0">🚴</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#C2600A] mb-1">Guia de compra</p>
+                <h2 className="text-xl sm:text-2xl font-black mb-1 text-white">
+                  Não sabe qual bike comprar?
+                </h2>
+                <p className="text-white/60 text-sm leading-relaxed">
+                  Responda 4 perguntas e receba uma recomendação personalizada de categoria, tamanho e grupo — baseada no seu uso, altura e orçamento.
+                </p>
+              </div>
+              <Link
+                href="/encontre-sua-bike"
+                className="flex-shrink-0 inline-flex items-center justify-center bg-[#F97316] text-white font-bold text-sm h-11 px-6 rounded-xl hover:bg-[#EA6C04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1E3A5F] transition-colors whitespace-nowrap"
+              >
+                Use nosso guia →
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* CTA */}
+        <section className="py-14 sm:py-20 bg-[#F1F5F9]">
+          <div className="max-w-2xl mx-auto px-4 sm:px-6 text-center">
+            <h2 className="text-2xl sm:text-4xl font-black mb-4 text-[#0F172A]">
+              Tem um item para vender?
+            </h2>
+            <p className="text-slate-500 text-sm sm:text-base mb-3">
+              Publique seu anúncio gratuitamente e alcance ciclistas em todo o
+              Brasil. Sua bike merece um comprador que pedala.
+            </p>
+            <p className="text-xs text-slate-400 mb-8">
+              Quer vender mais rápido?{" "}
+              <Link href="/planos" className="text-[#C2600A] hover:text-[#C2600A] underline transition-colors">
+                Veja os planos de destaque →
+              </Link>
+            </p>
+            <Link
+              href="/anunciar"
+              className="inline-flex items-center justify-center bg-[#F97316] text-white font-bold text-base h-12 px-10 rounded-xl hover:bg-[#EA6C04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F1F5F9] transition-colors"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+              Anunciar gratuitamente
+            </Link>
+          </div>
+        </section>
       </main>
-    </div>
+    </>
   );
 }
