@@ -129,7 +129,6 @@ export default function Header() {
                     onClick={() => setMegaOpen(false)}
                     className="flex items-center gap-2 font-black text-sm text-[#1E3A5F] hover:text-[#C2600A] transition-colors mb-3"
                   >
-                    <span className="text-base">{group.icon}</span>
                     {group.name}
                   </Link>
                   <ul className="flex flex-col gap-1.5">
@@ -202,7 +201,6 @@ export default function Header() {
                       onClick={closeMobile}
                       className="flex items-center gap-2 px-3 py-3 rounded-lg text-sm font-bold text-white hover:bg-white/10 transition-colors"
                     >
-                      <span>{group.icon}</span>
                       {group.name}
                     </Link>
                     <div className="flex flex-col gap-0.5 pl-4">

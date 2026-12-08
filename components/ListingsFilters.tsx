@@ -90,7 +90,7 @@ export default function ListingsFilters({ categoryGroups, states, brands = [] }:
                   : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:border-[#F97316]/50"
               }`}
             >
-              {sub.icon} {sub.name}
+              {sub.name}
             </button>
           ))}
         </div>
