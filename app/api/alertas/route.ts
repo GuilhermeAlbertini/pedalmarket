@@ -4,13 +4,13 @@ import { createAlert } from "@/lib/search-alerts";
 import { sendConfirmationEmail } from "@/lib/email";
 
 const schema = z.object({
-  email:        z.string().email("E-mail inválido"),
-  subcategoria: z.string().optional(),
-  marca:        z.string().optional(),
-  estado:       z.string().optional(),
-  preco_max:    z.coerce.number().positive().optional(),
-  tamanho:      z.string().optional(),
-  condicao:     z.string().optional(),
+  email:        z.string().email("E-mail inválido").max(254),
+  subcategoria: z.string().max(60).optional(),
+  marca:        z.string().max(60).optional(),
+  estado:       z.string().max(2).optional(),
+  preco_max:    z.coerce.number().positive().max(500_000).optional(),
+  tamanho:      z.string().max(20).optional(),
+  condicao:     z.string().max(30).optional(),
 });
 
 // Simple in-memory rate limit: 5 subscriptions per IP per hour

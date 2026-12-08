@@ -11,7 +11,7 @@ export async function checkSerialAvailable(
   const norm = normalizeSerial(raw);
   const { data } = await supabaseAdmin
     .from("listings")
-    .select("id")
+    .select("id, serial_number")
     .not("serial_number", "is", null)
     .in("status", ["pending", "published"])
     .order("created_at", { ascending: false });
@@ -84,6 +84,13 @@ export async function resolveSerialFlag(
   resolution: "confirmed" | "dismissed",
   resolvedBy: string
 ): Promise<void> {
+  // Read serial_norm BEFORE update to avoid TOCTOU race condition
+  const { data: flag } = await supabaseAdmin
+    .from("flagged_serials")
+    .select("serial_norm")
+    .eq("id", id)
+    .single();
+
   await supabaseAdmin
     .from("flagged_serials")
     .update({
@@ -95,11 +102,6 @@ export async function resolveSerialFlag(
 
   // If confirmed, take down any active listing with this serial
   if (resolution === "confirmed") {
-    const { data: flag } = await supabaseAdmin
-      .from("flagged_serials")
-      .select("serial_norm")
-      .eq("id", id)
-      .single();
 
     if (flag?.serial_norm) {
       const { data: listings } = await supabaseAdmin

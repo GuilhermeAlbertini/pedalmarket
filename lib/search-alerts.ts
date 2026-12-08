@@ -48,20 +48,22 @@ export async function createAlert(
 }
 
 export async function confirmAlert(token: string): Promise<boolean> {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("search_alerts")
     .update({ confirmed: true })
     .eq("confirmation_token", token)
-    .eq("confirmed", false);
-  return !error;
+    .eq("confirmed", false)
+    .select("id");
+  return !error && (data?.length ?? 0) > 0;
 }
 
 export async function unsubscribeAlert(token: string): Promise<boolean> {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("search_alerts")
     .delete()
-    .eq("unsubscribe_token", token);
-  return !error;
+    .eq("unsubscribe_token", token)
+    .select("id");
+  return !error && (data?.length ?? 0) > 0;
 }
 
 export async function getMatchingAlerts(
