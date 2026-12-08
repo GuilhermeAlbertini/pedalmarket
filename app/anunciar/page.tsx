@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, useTransition, type ChangeEvent, type FocusEvent, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
+
+const Turnstile = dynamic(() => import("@marsidev/react-turnstile").then((m) => m.Turnstile), { ssr: false });
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 import { z } from "zod";
 import { categoryGroups } from "@/lib/data/categories";
 import { plans } from "@/lib/data/plans";
@@ -198,6 +202,7 @@ export default function AnunciarPage() {
   const [submitted, setSubmitted] = useState(false);
   const [sellerPublicId, setSellerPublicId] = useState<string | null>(null);
   const [showEmailInput, setShowEmailInput] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PlanSlug>("free");
   const [fields, setFields] = useState<FormFields>(EMPTY);
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
@@ -285,7 +290,7 @@ export default function AnunciarPage() {
         grupo: fields.grupo === "outro" ? fields.grupoCustom.trim() : fields.grupo,
         contactEmail: fields.contactEmail.trim() || undefined,
       };
-      const result = await submitListing({ ...resolvedFields, plano: selectedPlan, foto1, foto2, foto3 });
+      const result = await submitListing({ ...resolvedFields, plano: selectedPlan, foto1, foto2, foto3, cfTurnstileToken: turnstileToken ?? undefined });
       if (result.ok) {
         setSubmitted(true);
         setSellerPublicId(result.sellerPublicId ?? null);
@@ -296,7 +301,8 @@ export default function AnunciarPage() {
   }
 
   const selectedGroup = categoryGroups[0];
-  const isInvalid = !parsed.success || photos.length === 0 || serialStatus === "taken" || serialStatus === "checking";
+  const turnstileRequired = !!TURNSTILE_SITE_KEY;
+  const isInvalid = !parsed.success || photos.length === 0 || serialStatus === "taken" || serialStatus === "checking" || (turnstileRequired && !turnstileToken);
 
   const INSURANCE_URL = process.env.NEXT_PUBLIC_INSURANCE_PARTNER_URL ?? "";
 
@@ -1093,6 +1099,18 @@ export default function AnunciarPage() {
             )}
           </div>
         </section>
+
+        {/* CAPTCHA */}
+        {TURNSTILE_SITE_KEY && (
+          <div className="flex justify-center">
+            <Turnstile
+              siteKey={TURNSTILE_SITE_KEY}
+              onSuccess={(token) => setTurnstileToken(token)}
+              onExpire={() => setTurnstileToken(null)}
+              onError={() => setTurnstileToken(null)}
+            />
+          </div>
+        )}
 
         {/* Server error */}
         {serverError && (

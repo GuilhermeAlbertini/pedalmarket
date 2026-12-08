@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getListingById, LISTING_ID_REGEX } from "@/lib/store";
 import { Resend } from "resend";
+import { emailLimit, checkLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   senderName:    z.string().min(1).max(100),
@@ -11,9 +12,6 @@ const schema = z.object({
 
 const FROM  = process.env.EMAIL_FROM ?? "alertas@pedalmarket.com.br";
 const BASE  = process.env.NEXT_PUBLIC_SITE_URL ?? "https://pedalmarket.com.br";
-
-// 5 e-mails por IP por hora
-const rateMap = new Map<string, { count: number; firstAt: number }>();
 
 function getIp(req: NextRequest): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0].trim()
@@ -25,17 +23,11 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
-  const ip  = getIp(req);
-  const now = Date.now();
-  const rec = rateMap.get(ip);
+  const ip = getIp(req);
 
-  if (rec && now - rec.firstAt < 3_600_000 && rec.count >= 5) {
+  if (!(await checkLimit(emailLimit, `email:${ip}`))) {
     return NextResponse.json({ error: "Muitas tentativas. Aguarde 1 hora." }, { status: 429 });
   }
-  rateMap.set(ip, {
-    count:   (rec && now - rec.firstAt < 3_600_000 ? rec.count : 0) + 1,
-    firstAt: rec && now - rec.firstAt < 3_600_000 ? rec.firstAt : now,
-  });
 
   const { id } = await params;
   if (!LISTING_ID_REGEX.test(id)) {

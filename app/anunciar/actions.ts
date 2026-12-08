@@ -137,6 +137,7 @@ const submitSchema = z
     negotiable: z.boolean().optional(),
     acceptsCall: z.boolean().optional(),
     contactEmail: z.string().email().max(254).optional().or(z.literal("")),
+    cfTurnstileToken: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     const needsGroupset = !["urbana", "urbana-eletrica", "mtb-eletrica"].includes(data.subcategoria);
@@ -159,6 +160,27 @@ export async function submitListing(data: unknown): Promise<SubmitResult> {
   }
 
   const d = parsed.data;
+
+  // Verificação Cloudflare Turnstile (apenas quando configurado em produção)
+  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
+  if (turnstileSecret) {
+    if (!d.cfTurnstileToken) {
+      return { ok: false, error: "Verificação de segurança necessária. Recarregue a página." };
+    }
+    try {
+      const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ secret: turnstileSecret, response: d.cfTurnstileToken }),
+      });
+      const result = await verifyRes.json() as { success: boolean };
+      if (!result.success) {
+        return { ok: false, error: "Verificação de segurança falhou. Recarregue a página e tente novamente." };
+      }
+    } catch {
+      return { ok: false, error: "Erro ao verificar CAPTCHA. Tente novamente." };
+    }
+  }
 
   // Block duplicate serial (defense in depth — client also checks via /api/serial/check)
   const { available, listingId } = await checkSerialAvailable(d.numeroSerie);
