@@ -96,11 +96,11 @@ export const faqItems: FaqItem[] = [
           </li>
         </ul>
         <p className="mt-3">
-          Você pode marcar o anúncio como "vendido" a qualquer momento pelo painel{" "}
-          <Link href="/meus-anuncios" className="text-[#C2600A] hover:text-[#C2600A] transition-colors">
-            Meus anúncios
-          </Link>
-          .
+          Para remover um anúncio antes do prazo, entre em contato por{" "}
+          <a href="mailto:contato@pedalmarket.com.br" className="text-[#C2600A] hover:text-[#C2600A] transition-colors">
+            contato@pedalmarket.com.br
+          </a>{" "}
+          informando o ID do anúncio. Em breve disponibilizaremos o painel de gestão próprio.
         </p>
       </>
     ),
@@ -173,18 +173,15 @@ export const faqItems: FaqItem[] = [
     question: "Como faço para remover ou editar meu anúncio?",
     answer: (
       <p>
-        Nesta fase, a gestão é simulada pelo painel{" "}
-        <Link href="/meus-anuncios" className="text-[#C2600A] hover:text-[#C2600A] transition-colors">
-          Meus anúncios
-        </Link>
-        . Para remoções urgentes, entre em contato por{" "}
+        Para remoções ou edições urgentes, envie um e-mail para{" "}
         <a
           href="mailto:contato@pedalmarket.com.br"
           className="text-[#C2600A] hover:text-[#C2600A] transition-colors"
         >
           contato@pedalmarket.com.br
-        </a>
-        .
+        </a>{" "}
+        com o título e ID do anúncio. Em breve disponibilizaremos um painel de gestão
+        para que o próprio anunciante possa editar e remover anúncios diretamente.
       </p>
     ),
   },
