@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useTransition, type ChangeEvent, type FocusEvent, type FormEvent } from "react";
+import { useState, useEffect, useRef, useCallback, useTransition, type ChangeEvent, type FocusEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { z } from "zod";
 import { categoryGroups } from "@/lib/data/categories";
@@ -201,8 +201,20 @@ export default function AnunciarPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [photos, setPhotos] = useState<string[]>([]);
+  const [priceRange, setPriceRange] = useState<{ min: number; max: number; count: number } | null>(null);
 
   const titleAutoRef = useRef(false);
+
+  const fetchPriceRange = useCallback(async (subcategoria: string, condicao: string, marca: string) => {
+    if (!subcategoria || !condicao) { setPriceRange(null); return; }
+    try {
+      const params = new URLSearchParams({ subcategoria, condicao });
+      if (marca && marca !== "outra") params.set("marca", marca);
+      const res  = await fetch(`/api/preco-mercado?${params}`);
+      const data = await res.json() as { range: { min: number; max: number; count: number } | null };
+      setPriceRange(data.range);
+    } catch { setPriceRange(null); }
+  }, []);
 
   useEffect(() => {
     const marca = fields.marca === "outra" ? fields.marcaCustom : fields.marca;
@@ -214,6 +226,11 @@ export default function AnunciarPage() {
       }
     }
   }, [fields.marca, fields.marcaCustom, fields.modelo, fields.ano]);
+
+  useEffect(() => {
+    const marca = fields.marca === "outra" ? "" : fields.marca;
+    fetchPriceRange(fields.subcategoria, fields.condicao, marca);
+  }, [fields.subcategoria, fields.condicao, fields.marca, fetchPriceRange]);
 
   const parsed = formSchema.safeParse(fields);
   const ferr = parsed.success ? {} : parsed.error.flatten().fieldErrors;
@@ -672,6 +689,20 @@ export default function AnunciarPage() {
                 step={1}
                 inputMode="decimal"
               />
+              {priceRange && (
+                <p className="text-xs text-slate-500 mt-1.5 flex items-center gap-1">
+                  <svg className="w-3.5 h-3.5 text-[#F97316] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                  </svg>
+                  Mercado:{" "}
+                  <span className="font-semibold text-[#0F172A]">
+                    {(priceRange.min / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                    {" – "}
+                    {(priceRange.max / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                  </span>
+                  <span className="text-slate-400">({priceRange.count} anúncios similares)</span>
+                </p>
+              )}
             </Field>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Field label="Cidade" error={err("cidade")}>

@@ -3,8 +3,10 @@
 import { z } from "zod";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { updateStatus, deleteListing, LISTING_ID_REGEX } from "@/lib/store";
+import { updateStatus, deleteListing, getListingById, LISTING_ID_REGEX } from "@/lib/store";
 import { verifyAdminCookie } from "@/lib/admin-auth";
+import { getMatchingAlerts } from "@/lib/search-alerts";
+import { sendAlertNotification } from "@/lib/email";
 import type { StoredListing } from "@/lib/store";
 
 const statusSchema = z.object({
@@ -29,6 +31,21 @@ export async function setListingStatus(
   if (!parsed.success) throw new Error("Invalid input");
 
   await updateStatus(parsed.data.id, parsed.data.status);
+
+  if (parsed.data.status === "published") {
+    try {
+      const listing = await getListingById(parsed.data.id);
+      if (listing) {
+        const alerts = await getMatchingAlerts(listing);
+        await Promise.allSettled(
+          alerts.map((a) => sendAlertNotification(a.email, listing, a.unsubscribe_token))
+        );
+      }
+    } catch (err) {
+      console.error("[admin] alert notification error:", err);
+    }
+  }
+
   revalidatePath("/admin");
   revalidatePath("/anuncios");
   revalidatePath(`/anuncios/${id}`);

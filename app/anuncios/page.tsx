@@ -5,6 +5,7 @@ import { getAllListings } from "@/lib/store";
 import ListingCard from "@/components/ListingCard";
 import ListingsFilters from "@/components/ListingsFilters";
 import FilterSidebar from "@/components/FilterSidebar";
+import SearchAlertForm from "@/components/SearchAlertForm";
 import type { Listing } from "@/types";
 
 export const revalidate = 30;
@@ -199,8 +200,25 @@ export default async function AnunciosPage({
   }
   if (flat.busca) pageTitle = `Resultados para "${flat.busca}"`;
 
+  const alertStatus = getString(sp.alerta);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      {/* Alert confirmation/cancellation banners */}
+      {alertStatus === "confirmado" && (
+        <div className="mb-4 flex items-center gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700">
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Alerta confirmado! Você será avisado quando aparecer uma bike com seus critérios.
+        </div>
+      )}
+      {alertStatus === "cancelado" && (
+        <div className="mb-4 flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
+          Alerta cancelado. Você não receberá mais notificações deste alerta.
+        </div>
+      )}
+
       {/* Category pills + search bar — full width */}
       <div className="mb-6">
         <Suspense fallback={null}>
@@ -235,17 +253,16 @@ export default async function AnunciosPage({
           </div>
 
           {results.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-              <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center">
-                <svg className="w-8 h-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <div className="flex flex-col items-center justify-center py-12 gap-6 text-center max-w-xl mx-auto">
+              <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center">
+                <svg className="w-7 h-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </div>
               <div>
                 <h3 className="text-lg font-bold mb-1 text-[#0F172A]">Nenhum anúncio encontrado</h3>
                 <p className="text-slate-500 text-sm max-w-xs mx-auto">
-                  Tente outros termos de busca ou ajuste os filtros para encontrar
-                  mais itens.
+                  Ajuste os filtros ou crie um alerta para ser avisado quando aparecer uma bike assim.
                 </p>
               </div>
               <Link
@@ -254,6 +271,16 @@ export default async function AnunciosPage({
               >
                 Limpar filtros e busca
               </Link>
+
+              {/* Alert form — pre-fills with current search */}
+              <div className="w-full border-t border-slate-100 pt-6 text-left">
+                <SearchAlertForm
+                  defaultSubcategoria={flat.categoria}
+                  defaultEstado={flat.estado}
+                  defaultPrecoMax={flat.precoMax}
+                  defaultMarca={flat.marca}
+                />
+              </div>
             </div>
           ) : (
             <>
