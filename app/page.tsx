@@ -79,10 +79,21 @@ export default function HomePage() {
                 <Link
                   key={sub.slug}
                   href={`/categorias/${sub.slug}`}
-                  className="flex flex-col gap-3 p-4 sm:p-5 rounded-xl bg-white border border-slate-200 hover:border-[#F97316]/50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] transition-all"
+                  className="group flex items-center justify-between p-4 sm:p-5 rounded-xl bg-white border border-slate-200 hover:border-[#F97316]/60 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] transition-all"
                 >
-                  <span className="text-2xl sm:text-3xl">{sub.icon}</span>
-                  <p className="text-sm font-black text-[#0F172A]">{sub.name}</p>
+                  <div>
+                    <div className="w-5 h-0.5 bg-[#F97316] rounded-full mb-2.5" />
+                    <p className="text-sm font-black text-[#0F172A] leading-snug">{sub.name}</p>
+                  </div>
+                  <svg
+                    className="w-4 h-4 flex-shrink-0 text-slate-300 group-hover:text-[#F97316] transition-colors ml-2"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
                 </Link>
               ))}
             </div>
@@ -146,9 +157,8 @@ export default function HomePage() {
         <section className="py-10 sm:py-14 bg-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <div className="rounded-2xl bg-[#1E3A5F] border border-[#1E3A5F] p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-8">
-              <span className="text-4xl flex-shrink-0">🚴</span>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold uppercase tracking-widest text-[#C2600A] mb-1">Guia de compra</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-[#F97316] mb-1">Guia de compra</p>
                 <h2 className="text-xl sm:text-2xl font-black mb-1 text-white">
                   Não sabe qual bike comprar?
                 </h2>

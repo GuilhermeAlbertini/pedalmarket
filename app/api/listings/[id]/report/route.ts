@@ -70,16 +70,21 @@ export async function POST(
   }
 
   const reportId = crypto.randomUUID();
-  await appendReport({
-    id: reportId,
-    listingId: id,
-    reason: parsed.data.reason as ReportReason,
-    ...(parsed.data.detail ? { detail: parsed.data.detail } : {}),
-    reportedAt: new Date().toISOString(),
-    reporterIp: ip,
-    reporterIpSource: source,
-    status: "open",
-  });
+  try {
+    await appendReport({
+      id: reportId,
+      listingId: id,
+      reason: parsed.data.reason as ReportReason,
+      ...(parsed.data.detail ? { detail: parsed.data.detail } : {}),
+      reportedAt: new Date().toISOString(),
+      reporterIp: ip,
+      reporterIpSource: source,
+      status: "open",
+    });
+  } catch (err) {
+    console.error("[report] appendReport error:", err);
+    return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
+  }
 
   return NextResponse.json(
     { reportId },

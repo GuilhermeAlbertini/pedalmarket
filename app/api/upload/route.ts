@@ -99,12 +99,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const path = `listings/${Date.now()}-${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}.${ext}`;
 
   // 8. Upload
-  const { error: uploadError } = await supabaseAdmin.storage
-    .from("listing-photos")
-    .upload(path, new Uint8Array(arrayBuffer), {
-      contentType: file.type,
-      upsert: false,
-    });
+  let uploadError: { message: string } | null = null;
+  try {
+    const result = await supabaseAdmin.storage
+      .from("listing-photos")
+      .upload(path, new Uint8Array(arrayBuffer), {
+        contentType: file.type,
+        upsert: false,
+      });
+    uploadError = result.error;
+  } catch (err) {
+    console.error("[upload] Supabase client error:", err);
+    return NextResponse.json(
+      { error: "Falha na conexão com o storage. Tente novamente." },
+      { status: 500 }
+    );
+  }
 
   if (uploadError) {
     console.error("[upload] Supabase Storage error:", uploadError.message);
@@ -115,9 +125,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // 9. URL pública
-  const { data: { publicUrl } } = supabaseAdmin.storage
-    .from("listing-photos")
-    .getPublicUrl(path);
+  let publicUrl: string;
+  try {
+    const { data } = supabaseAdmin.storage
+      .from("listing-photos")
+      .getPublicUrl(path);
+    publicUrl = data.publicUrl;
+  } catch (err) {
+    console.error("[upload] getPublicUrl error:", err);
+    return NextResponse.json(
+      { error: "Upload realizado mas URL indisponível." },
+      { status: 500 }
+    );
+  }
 
   return NextResponse.json({ url: publicUrl }, { status: 200 });
 }

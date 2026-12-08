@@ -97,8 +97,7 @@ export default async function CategoryPage({ params }: { params: Params }) {
 
       {/* Header */}
       <div className="mb-6">
-        <div className="flex items-center gap-3 mb-1">
-          <span className="text-3xl">{displayIcon}</span>
+        <div className="mb-1">
           <h1 className="text-xl sm:text-2xl font-black text-[#0F172A]">{displayName}</h1>
         </div>
         <p className="text-sm text-slate-500 mt-1">
@@ -114,9 +113,8 @@ export default async function CategoryPage({ params }: { params: Params }) {
             <Link
               key={sub.slug}
               href={`/categorias/${sub.slug}`}
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 h-8 rounded-full border border-slate-200 bg-white text-slate-500 hover:text-[#1E3A5F] hover:border-slate-300 transition-colors"
+              className="text-xs font-semibold px-3 h-8 inline-flex items-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-[#1E3A5F] hover:border-slate-300 transition-colors"
             >
-              <span>{sub.icon}</span>
               {sub.name}
             </Link>
           ))}
@@ -130,9 +128,8 @@ export default async function CategoryPage({ params }: { params: Params }) {
             <Link
               key={s.slug}
               href={`/categorias/${s.slug}`}
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 h-8 rounded-full border border-slate-200 bg-white text-slate-500 hover:text-[#1E3A5F] hover:border-slate-300 transition-colors"
+              className="text-xs font-semibold px-3 h-8 inline-flex items-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-[#1E3A5F] hover:border-slate-300 transition-colors"
             >
-              <span>{s.icon}</span>
               {s.name}
             </Link>
           ))}
@@ -142,7 +139,7 @@ export default async function CategoryPage({ params }: { params: Params }) {
       {/* Grid de anúncios */}
       {results.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-          <span className="text-6xl">{displayIcon}</span>
+          <div className="w-12 h-0.5 bg-[#F97316] rounded-full mx-auto mb-2" />
           <div>
             <h3 className="text-lg font-bold mb-1 text-[#0F172A]">Nenhum anúncio nesta categoria</h3>
             <p className="text-slate-500 text-sm max-w-xs mx-auto">

@@ -53,15 +53,20 @@ export async function POST(req: NextRequest) {
   }
 
   const requestId = crypto.randomUUID();
-  await appendPrivacyRequest({
-    id: requestId,
-    type: parsed.data.type as PrivacyRequestType,
-    email: parsed.data.email,
-    ...(parsed.data.detail ? { detail: parsed.data.detail } : {}),
-    requestedAt: new Date().toISOString(),
-    requesterIp: ip,
-    status: "pending",
-  });
+  try {
+    await appendPrivacyRequest({
+      id: requestId,
+      type: parsed.data.type as PrivacyRequestType,
+      email: parsed.data.email,
+      ...(parsed.data.detail ? { detail: parsed.data.detail } : {}),
+      requestedAt: new Date().toISOString(),
+      requesterIp: ip,
+      status: "pending",
+    });
+  } catch (err) {
+    console.error("[privacy-request] appendPrivacyRequest error:", err);
+    return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
+  }
 
   return NextResponse.json(
     { requestId, deadline: "15 dias úteis" },
