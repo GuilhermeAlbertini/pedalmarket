@@ -45,7 +45,7 @@ export async function POST(
   }
 
   return NextResponse.json(
-    { whatsapp: listing.whatsapp },
+    { whatsapp: listing.whatsapp, acceptsCall: listing.acceptsCall ?? false },
     {
       headers: {
         "Cache-Control": "no-store",

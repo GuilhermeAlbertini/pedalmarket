@@ -41,6 +41,8 @@ export type Listing = {
   serialNumber?: string;  // visível na página de detalhe
   acceptsTrade?: boolean;
   negotiable?: boolean;
+  acceptsCall?: boolean;
+  contactEmail?: string;  // nunca exposto no frontend — relay via API
   priceCents: number;
   condition: 'novo' | 'usado_excelente' | 'usado_bom' | 'usado_regular';
   city: string;

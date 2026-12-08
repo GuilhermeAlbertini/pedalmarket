@@ -4,6 +4,8 @@ import { z } from "zod";
 import { headers } from "next/headers";
 import { appendListing } from "@/lib/store";
 import { checkSerialAvailable } from "@/lib/serial-registry";
+import { createHash } from "crypto";
+import { getOrCreateSellerProfile } from "@/lib/seller-store";
 import type { PlanSlug } from "@/types";
 
 const TERMS_VERSION = "2026-12";
@@ -133,6 +135,8 @@ const submitSchema = z
     drivetrainSpeeds: z.enum(["1", "7", "8", "9", "10", "11", "12", "13"]).optional(),
     acceptsTrade: z.boolean().optional(),
     negotiable: z.boolean().optional(),
+    acceptsCall: z.boolean().optional(),
+    contactEmail: z.string().email().max(254).optional().or(z.literal("")),
   })
   .superRefine((data, ctx) => {
     const needsGroupset = !["urbana", "urbana-eletrica", "mtb-eletrica"].includes(data.subcategoria);
@@ -145,7 +149,7 @@ const submitSchema = z
   });
 
 export type SubmitResult =
-  | { ok: true; id: string }
+  | { ok: true; id: string; sellerPublicId?: string }
   | { ok: false; error: string };
 
 export async function submitListing(data: unknown): Promise<SubmitResult> {
@@ -197,6 +201,8 @@ export async function submitListing(data: unknown): Promise<SubmitResult> {
       ...(d.drivetrainSpeeds ? { drivetrainSpeeds: d.drivetrainSpeeds } : {}),
       ...(d.acceptsTrade !== undefined ? { acceptsTrade: d.acceptsTrade } : {}),
       ...(d.negotiable !== undefined ? { negotiable: d.negotiable } : {}),
+      acceptsCall: d.acceptsCall ?? false,
+      ...(d.contactEmail?.trim() ? { contactEmail: d.contactEmail.trim() } : {}),
       priceCents: Math.round(d.preco * 100),
       condition: d.condicao,
       city: sanitizeText(d.cidade),
@@ -217,5 +223,8 @@ export async function submitListing(data: unknown): Promise<SubmitResult> {
     }
   );
 
-  return { ok: true, id };
+  const cpfHash = createHash("sha256").update(d.cpf).digest("hex");
+  const sellerPublicId = await getOrCreateSellerProfile(cpfHash).catch(() => null);
+
+  return { ok: true, id, sellerPublicId: sellerPublicId ?? undefined };
 }

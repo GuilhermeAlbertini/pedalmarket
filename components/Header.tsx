@@ -7,6 +7,7 @@ import { categoryGroups } from "@/lib/data/categories";
 
 const NAV_LINKS = [
   { href: "/anuncios", label: "Anúncios" },
+  { href: "/lojas", label: "Lojas" },
   { href: "/encontre-sua-bike", label: "Guia de compra" },
   { href: "/planos", label: "Planos" },
   { href: "/como-funciona", label: "Como funciona" },

@@ -6,6 +6,10 @@ import { findBySlug } from "@/lib/data/categories";
 import PhotoGallery from "@/components/PhotoGallery";
 import ContactButton from "@/components/ContactButton";
 import ReportModal from "@/components/ReportModal";
+import StickyContactBar from "@/components/StickyContactBar";
+import NearbyPartnersWidget from "@/components/NearbyPartnersWidget";
+import { getSellerPublicIdByListingId } from "@/lib/seller-store";
+import { getPartnersNearListing } from "@/lib/partners-store";
 
 export const revalidate = 30;
 export const dynamicParams = true;
@@ -59,6 +63,7 @@ const groupsetTierLabel = {
 } as const;
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const INSURANCE_URL = process.env.INSURANCE_PARTNER_URL ?? "";
 
 function daysAgo(iso: string): string {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -118,6 +123,11 @@ export default async function ListingDetailPage({ params }: { params: Params }) 
   const listing = await getListingById(id);
   if (!listing) notFound();
 
+  const [sellerPublicId, nearbyPartners] = await Promise.all([
+    getSellerPublicIdByListingId(id).catch(() => null),
+    getPartnersNearListing(listing.city, listing.state, undefined, 3).catch(() => []),
+  ]);
+
   const groupInfo = findBySlug(listing.group);
   const subcategoryInfo = findBySlug(listing.subcategory);
 
@@ -153,7 +163,7 @@ export default async function ListingDetailPage({ params }: { params: Params }) 
   ];
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 pb-24 sm:pb-8">
       {/* Mobile: botão voltar simples */}
       <Link
         href="/anuncios"
@@ -247,12 +257,64 @@ export default async function ListingDetailPage({ params }: { params: Params }) 
             </span>
           </div>
 
+          {/* Sobre o vendedor */}
+          {sellerPublicId && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Sobre o vendedor</p>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#1E3A5F] flex items-center justify-center text-white text-sm font-black flex-shrink-0">
+                  {sellerPublicId.slice(0, 2).toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-sm font-bold text-[#0F172A]">Vendedor verificado</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                      </svg>
+                      Identidade verificada
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5">CPF verificado pelo PedalMarket</p>
+                </div>
+              </div>
+              <Link
+                href={`/vendedor/${sellerPublicId}`}
+                className="inline-block mt-3 text-xs font-semibold text-[#F97316] hover:text-[#EA6C04] transition-colors"
+              >
+                Ver outros anúncios deste vendedor →
+              </Link>
+            </div>
+          )}
+
+          {/* Verificar serial */}
+          {listing.serialNumber && (
+            <Link
+              href={`/verificar?q=${encodeURIComponent(listing.serialNumber)}`}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#1E3A5F] hover:text-[#C2600A] transition-colors"
+            >
+              <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+              </svg>
+              Verificar serial desta bike
+            </Link>
+          )}
+
           {/* CTAs */}
           <ContactButton
             listingId={listing.id}
             title={listing.title}
             price={price}
             pageUrl={pageUrl}
+            hasEmail={!!listing.contactEmail}
+            acceptsCall={listing.acceptsCall ?? false}
+          />
+
+          {/* Serviços próximos */}
+          <NearbyPartnersWidget
+            partners={nearbyPartners}
+            listingId={listing.id}
+            city={listing.city}
           />
 
           {/* Specs */}
@@ -272,12 +334,48 @@ export default async function ListingDetailPage({ params }: { params: Params }) 
             </div>
           </div>
 
+          {/* Banner de seguro */}
+          <div className="flex items-start gap-3 p-4 rounded-xl bg-[#1E3A5F]/5 border border-[#1E3A5F]/12 text-sm">
+            <svg className="w-5 h-5 flex-shrink-0 mt-0.5 text-[#1E3A5F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+            </svg>
+            <div className="flex-1">
+              <p className="font-semibold text-[#0F172A] mb-0.5">Proteja sua bike</p>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Seguros para bicicleta cobrem roubo, furto e danos. Vale a pena conferir antes de fechar negócio.
+              </p>
+              {INSURANCE_URL ? (
+                <a
+                  href={INSURANCE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer sponsored"
+                  className="inline-block mt-2 text-xs font-bold text-[#F97316] hover:text-[#EA6C04] transition-colors"
+                >
+                  Cotar seguro para bike →
+                </a>
+              ) : (
+                <span className="inline-block mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 uppercase tracking-wide">
+                  Em breve
+                </span>
+              )}
+            </div>
+          </div>
+
           {/* Reportar */}
           <div className="text-center">
             <ReportModal listingId={listing.id} />
           </div>
         </div>
       </div>
+
+      {/* Sticky CTA — mobile only */}
+      <StickyContactBar
+        listingId={listing.id}
+        title={listing.title}
+        price={price}
+        pageUrl={pageUrl}
+        acceptsCall={listing.acceptsCall ?? false}
+      />
     </div>
   );
 }

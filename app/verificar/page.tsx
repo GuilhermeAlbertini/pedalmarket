@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
 type ResultRow = {
@@ -25,11 +26,17 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-export default function VerificarPage() {
-  const [serial, setSerial]   = useState("");
+function VerificarClient() {
+  const searchParams = useSearchParams();
+  const [serial, setSerial]   = useState(searchParams.get("q") ?? "");
   const [results, setResults] = useState<ResultRow[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState("");
+  const [reportSerial, setReportSerial] = useState("");
+  const [reportOpen, setReportOpen]     = useState(false);
+  const [reportStatus, setReportStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [boNumber, setBoNumber] = useState("");
+  const [reportNotes, setReportNotes] = useState("");
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -49,6 +56,48 @@ export default function VerificarPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  // Auto-search when arriving with ?q= param
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (q && q.trim().length >= 3) {
+      setSerial(q);
+      setLoading(true);
+      fetch(`/api/verificar-serial?q=${encodeURIComponent(q)}`)
+        .then((r) => r.json())
+        .then((data: { results?: ResultRow[]; error?: string }) => {
+          setResults(data.results ?? []);
+        })
+        .catch(() => setError("Sem conexão. Tente novamente."))
+        .finally(() => setLoading(false));
+    }
+  // only on mount
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleReport(e: React.FormEvent) {
+    e.preventDefault();
+    setReportStatus("loading");
+    try {
+      const res = await fetch("/api/serial/denunciar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serial: reportSerial, bo_number: boNumber || undefined, notes: reportNotes || undefined }),
+      });
+      if (!res.ok) throw new Error();
+      setReportStatus("done");
+    } catch {
+      setReportStatus("error");
+    }
+  }
+
+  function openReport(serialValue: string) {
+    setReportSerial(serialValue);
+    setBoNumber("");
+    setReportNotes("");
+    setReportStatus("idle");
+    setReportOpen(true);
   }
 
   return (
@@ -109,9 +158,10 @@ export default function VerificarPage() {
         <div>
           {results.length === 0 ? (
             <div className="flex flex-col items-center py-12 gap-4 text-center">
-              <div className="w-14 h-14 rounded-full bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center">
-                <svg className="w-7 h-7 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              {/* Neutral shield — not green, to avoid false sense of security */}
+              <div className="w-14 h-14 rounded-full bg-slate-100 border-2 border-slate-200 flex items-center justify-center">
+                <svg className="w-7 h-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                 </svg>
               </div>
               <div>
@@ -121,6 +171,12 @@ export default function VerificarPage() {
                   apenas que ela não foi anunciada aqui.
                 </p>
               </div>
+              <button
+                onClick={() => openReport(serial.trim())}
+                className="text-xs font-semibold text-slate-500 hover:text-[#1E3A5F] underline underline-offset-2 transition-colors"
+              >
+                Reportar como roubada mesmo assim
+              </button>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -178,8 +234,111 @@ export default function VerificarPage() {
                   </div>
                 );
               })}
+
+              {/* Reportar como roubada */}
+              <div className="mt-2 pt-4 border-t border-slate-200">
+                <button
+                  onClick={() => openReport(serial.trim())}
+                  className="flex items-center gap-2 text-sm font-semibold text-red-600 hover:text-red-700 transition-colors"
+                >
+                  <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                  </svg>
+                  Reportar esta bike como roubada ou furtada
+                </button>
+              </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Modal de denúncia */}
+      {reportOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/50">
+          <div className="w-full max-w-md bg-white rounded-2xl p-6 shadow-xl">
+            {reportStatus === "done" ? (
+              <div className="flex flex-col items-center gap-4 text-center py-4">
+                <div className="w-12 h-12 rounded-full bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center">
+                  <svg className="w-6 h-6 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="font-black text-base mb-1 text-[#0F172A]">Denúncia registrada</p>
+                  <p className="text-sm text-slate-500">Nossa equipe analisará o caso em até 48h.</p>
+                </div>
+                <button
+                  onClick={() => setReportOpen(false)}
+                  className="h-10 px-6 bg-[#1E3A5F] text-white text-sm font-bold rounded-xl hover:bg-[#162D4A] transition-colors"
+                >
+                  Fechar
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleReport} className="flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-black text-base text-[#0F172A]">Reportar como roubada</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Serial: <span className="font-mono font-semibold">{reportSerial}</span></p>
+                  </div>
+                  <button type="button" onClick={() => setReportOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors p-1">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">
+                    Nº do boletim de ocorrência (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={boNumber}
+                    onChange={(e) => setBoNumber(e.target.value)}
+                    placeholder="Ex: 1234/2024"
+                    className="w-full bg-white border border-slate-200 text-sm text-[#0F172A] rounded-lg px-3 h-11 focus:outline-none focus:border-[#F97316] transition-colors placeholder:text-slate-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">
+                    Detalhes adicionais (opcional)
+                  </label>
+                  <textarea
+                    value={reportNotes}
+                    onChange={(e) => setReportNotes(e.target.value)}
+                    placeholder="Data do roubo, delegacia, outros dados relevantes..."
+                    rows={3}
+                    className="w-full bg-white border border-slate-200 text-sm text-[#0F172A] rounded-lg px-3 py-2.5 focus:outline-none focus:border-[#F97316] transition-colors resize-none placeholder:text-slate-400"
+                  />
+                </div>
+
+                {reportStatus === "error" && (
+                  <p className="text-xs text-red-500">Erro ao enviar. Tente novamente.</p>
+                )}
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(false)}
+                    className="flex-1 h-11 border border-slate-200 text-sm font-semibold text-slate-600 rounded-xl hover:bg-slate-50 transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={reportStatus === "loading"}
+                    className="flex-1 h-11 bg-red-600 text-white text-sm font-bold rounded-xl hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {reportStatus === "loading" ? (
+                      <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : "Enviar denúncia"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
 
@@ -198,5 +357,13 @@ export default function VerificarPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function VerificarPage() {
+  return (
+    <Suspense>
+      <VerificarClient />
+    </Suspense>
   );
 }

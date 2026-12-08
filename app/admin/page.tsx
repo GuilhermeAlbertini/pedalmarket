@@ -7,12 +7,14 @@ import { readSubmitted } from "@/lib/store";
 import { readReports } from "@/lib/reports-store";
 import { readPrivacyRequests, getWorkdayDeadline } from "@/lib/privacy-requests-store";
 import { getPendingFlags } from "@/lib/serial-registry";
+import { readPendingPartners } from "@/lib/partners-store";
 import { verifyAdminCookie } from "@/lib/admin-auth";
 import { setListingStatus, deleteListingAction } from "./actions";
 import { DeleteListingButton } from "./DeleteListingButton";
 import { setReportStatus } from "./report-actions";
 import { setPrivacyRequestStatus } from "./privacy-actions";
 import { resolveSerialFlagAction } from "./serial-actions";
+import { setPartnerStatusAction } from "./partner-actions";
 import type { StoredListing } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -91,6 +93,7 @@ async function AdminContent() {
   const reports = await readReports();
   const privacyRequests = await readPrivacyRequests();
   const serialFlags = await getPendingFlags().catch(() => []);
+  const pendingPartners = await readPendingPartners().catch(() => []);
 
   const counts = {
     total: submitted.length,
@@ -274,6 +277,65 @@ async function AdminContent() {
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      {/* Lojas parceiras — fila de aprovação */}
+      <div className="mb-10">
+        <h2 className="text-lg font-black text-[#0F172A] mb-4">
+          Lojas parceiras{" "}
+          <span className="text-sm font-normal text-slate-500">
+            ({pendingPartners.length} pendentes)
+          </span>
+        </h2>
+        {pendingPartners.length === 0 ? (
+          <p className="text-sm text-slate-400 py-6 text-center border border-slate-100 rounded-xl">
+            Nenhuma loja aguardando aprovação.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {pendingPartners.map((p) => (
+              <div key={p.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl border border-amber-200 bg-amber-50">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                      Pendente
+                    </span>
+                    <span className="text-sm font-bold text-[#0F172A]">{p.name}</span>
+                    <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+                      {{ bike_shop: "Bike Shop", oficina: "Oficina", bike_fitter: "Bike Fitter" }[p.type]}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {p.city}, {p.state} · {p.ownerEmail}
+                  </p>
+                  {p.services.length > 0 && (
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Serviços: {p.services.join(", ")}
+                    </p>
+                  )}
+                  {p.whatsapp && (
+                    <p className="text-xs text-slate-400 mt-0.5 font-mono">WhatsApp: {p.whatsapp}</p>
+                  )}
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {new Date(p.createdAt).toLocaleDateString("pt-BR")}
+                  </p>
+                </div>
+                <div className="flex gap-2 flex-shrink-0">
+                  <form action={setPartnerStatusAction.bind(null, p.id, "active")}>
+                    <button className="text-xs font-semibold px-3 h-8 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition-colors whitespace-nowrap">
+                      Aprovar
+                    </button>
+                  </form>
+                  <form action={setPartnerStatusAction.bind(null, p.id, "suspended")}>
+                    <button className="text-xs font-semibold px-3 h-8 rounded-lg border border-slate-200 text-slate-500 hover:text-[#0F172A] transition-colors">
+                      Rejeitar
+                    </button>
+                  </form>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

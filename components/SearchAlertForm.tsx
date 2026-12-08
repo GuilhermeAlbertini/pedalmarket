@@ -4,11 +4,15 @@ import { useState } from "react";
 import { categoryGroups } from "@/lib/data/categories";
 import { BIKE_BRANDS } from "@/lib/data/brands";
 
-const BR_STATES = [
-  "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA",
-  "MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN",
-  "RS","RO","RR","SC","SP","SE","TO",
-];
+const BR_STATE_NAMES: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas",
+  BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo",
+  GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul",
+  MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná",
+  PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte",
+  RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina",
+  SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
 
 type Props = {
   defaultSubcategoria?: string;
@@ -33,7 +37,7 @@ export default function SearchAlertForm({
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
-  const sel = "bg-white border border-slate-200 text-[#0F172A] text-sm rounded-lg px-3 h-9 focus:outline-none focus:border-[#F97316] transition-colors";
+  const sel = "bg-white border border-slate-200 text-[#0F172A] text-sm rounded-lg px-3 h-11 focus:outline-none focus:border-[#F97316] transition-colors";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -109,7 +113,9 @@ export default function SearchAlertForm({
 
         <select value={estado} onChange={(e) => setEstado(e.target.value)} className={sel} aria-label="Estado">
           <option value="">Qualquer estado</option>
-          {BR_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+          {Object.entries(BR_STATE_NAMES).map(([sigla, nome]) => (
+            <option key={sigla} value={sigla}>{nome}</option>
+          ))}
         </select>
 
         <input
@@ -118,7 +124,7 @@ export default function SearchAlertForm({
           value={precoMax}
           onChange={(e) => setPrecoMax(e.target.value)}
           min={0}
-          className="bg-white border border-slate-200 text-[#0F172A] text-sm rounded-lg px-3 h-9 focus:outline-none focus:border-[#F97316] transition-colors placeholder:text-slate-400"
+          className="bg-white border border-slate-200 text-[#0F172A] text-sm rounded-lg px-3 h-11 focus:outline-none focus:border-[#F97316] transition-colors placeholder:text-slate-400"
           aria-label="Preço máximo"
         />
       </div>
@@ -138,7 +144,9 @@ export default function SearchAlertForm({
           disabled={status === "loading" || !email}
           className="flex-shrink-0 h-10 px-4 bg-[#F97316] text-white font-bold text-sm rounded-lg hover:bg-[#EA6C04] transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
         >
-          {status === "loading" ? "..." : "Criar alerta"}
+          {status === "loading" ? (
+            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />
+          ) : "Criar alerta"}
         </button>
       </div>
 

@@ -5,6 +5,7 @@ const PRODUCT_LINKS = [
   { href: "/encontre-sua-bike", label: "Guia de compra" },
   { href: "/anunciar", label: "Anunciar bike" },
   { href: "/verificar", label: "Verificar serial" },
+  { href: "/lojas", label: "Lojas parceiras" },
   { href: "/planos", label: "Planos" },
   { href: "/como-funciona", label: "Como funciona" },
 ];

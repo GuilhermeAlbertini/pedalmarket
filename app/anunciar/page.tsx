@@ -101,6 +101,7 @@ type FormFields = {
   brakeType: string; wheelDiameter: string; suspensionType: string;
   groupsetTier: string; drivetrainSpeeds: string;
   acceptsTrade: boolean; negotiable: boolean;
+  acceptsCall: boolean; contactEmail: string;
   numeroSerie: string;
   condicao: string;
   preco: string; cidade: string; estado: string;
@@ -123,6 +124,7 @@ const EMPTY: FormFields = {
   brakeType: "", wheelDiameter: "", suspensionType: "",
   groupsetTier: "", drivetrainSpeeds: "",
   acceptsTrade: false, negotiable: false,
+  acceptsCall: false, contactEmail: "",
   numeroSerie: "",
   condicao: "",
   preco: "", cidade: "", estado: "",
@@ -194,6 +196,8 @@ const planCta: Record<PlanSlug, string> = {
 
 export default function AnunciarPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [sellerPublicId, setSellerPublicId] = useState<string | null>(null);
+  const [showEmailInput, setShowEmailInput] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanSlug>("free");
   const [fields, setFields] = useState<FormFields>(EMPTY);
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
@@ -279,10 +283,12 @@ export default function AnunciarPage() {
         marca: fields.marca === "outra" ? fields.marcaCustom.trim() : fields.marca,
         tamanho: fields.tamanho === "outro" ? fields.tamanhoCustom.trim() : fields.tamanho,
         grupo: fields.grupo === "outro" ? fields.grupoCustom.trim() : fields.grupo,
+        contactEmail: fields.contactEmail.trim() || undefined,
       };
       const result = await submitListing({ ...resolvedFields, plano: selectedPlan, foto1, foto2, foto3 });
       if (result.ok) {
         setSubmitted(true);
+        setSellerPublicId(result.sellerPublicId ?? null);
       } else {
         setServerError(result.error);
       }
@@ -290,24 +296,29 @@ export default function AnunciarPage() {
   }
 
   const selectedGroup = categoryGroups[0];
-  const isInvalid = !parsed.success || photos.length === 0 || serialStatus === "taken";
+  const isInvalid = !parsed.success || photos.length === 0 || serialStatus === "taken" || serialStatus === "checking";
+
+  const INSURANCE_URL = process.env.NEXT_PUBLIC_INSURANCE_PARTNER_URL ?? "";
 
   if (submitted) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center gap-6">
+      <div className="max-w-lg mx-auto px-4 py-10 sm:py-14 flex flex-col items-center text-center gap-6">
+        {/* Confirmação */}
         <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-500 flex items-center justify-center">
           <svg className="w-8 h-8 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>
         </div>
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black mb-2 text-[#0F172A]">Anúncio criado com sucesso!</h1>
-          <p className="text-slate-500 text-sm sm:text-base max-w-sm mx-auto">
-            Seu anúncio foi publicado com o plano{" "}
+          <h1 className="text-2xl sm:text-3xl font-black mb-2 text-[#0F172A]">Anúncio criado!</h1>
+          <p className="text-slate-500 text-sm max-w-sm mx-auto">
+            Publicado com o plano{" "}
             <span className="text-[#0F172A] font-semibold">{planCta[selectedPlan]}</span>
-            . Em breve compradores entrarão em contato pelo WhatsApp.
+            . Compradores entrarão em contato pelo WhatsApp.
           </p>
         </div>
+
+        {/* CTAs principais */}
         <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
           <Link
             href="/anuncios"
@@ -316,11 +327,57 @@ export default function AnunciarPage() {
             Ver anúncios
           </Link>
           <button
-            onClick={() => { setSubmitted(false); setFields(EMPTY); setTouched({}); setSubmitAttempted(false); setPhotos([]); }}
+            onClick={() => { setSubmitted(false); setFields(EMPTY); setTouched({}); setSubmitAttempted(false); setPhotos([]); setShowEmailInput(false); setSellerPublicId(null); }}
             className="flex-1 border border-slate-200 text-[#0F172A] text-sm font-semibold h-11 rounded-xl hover:bg-slate-50 transition-colors"
           >
             Criar outro
           </button>
+        </div>
+        {sellerPublicId && (
+          <Link
+            href={`/vendedor/${sellerPublicId}`}
+            className="text-xs text-slate-500 hover:text-[#1E3A5F] underline transition-colors"
+          >
+            Ver seu perfil público de vendedor →
+          </Link>
+        )}
+
+        {/* Blocos contextuais pós-publicação */}
+        <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+          {/* Lojas próximas */}
+          <Link
+            href={`/lojas?estado=${fields.estado}`}
+            className="flex flex-col gap-2 p-4 rounded-xl border border-slate-200 bg-white hover:border-slate-300 text-left transition-colors"
+          >
+            <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center">
+              <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#0F172A]">Sua bike precisa de revisão?</p>
+              <p className="text-xs text-slate-500 mt-0.5">Ver oficinas e bike fitters parceiros na sua cidade →</p>
+            </div>
+          </Link>
+
+          {/* Seguro */}
+          <div className="flex flex-col gap-2 p-4 rounded-xl border border-slate-200 bg-white text-left">
+            <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center">
+              <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#0F172A]">Proteja sua próxima bike</p>
+              {INSURANCE_URL ? (
+                <a href={INSURANCE_URL} target="_blank" rel="noopener noreferrer sponsored" className="text-xs text-[#F97316] font-semibold hover:underline mt-0.5 block">
+                  Cotar seguro para bike →
+                </a>
+              ) : (
+                <p className="text-xs text-slate-400 mt-0.5">Seguros para bike em breve no PedalMarket.</p>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -845,6 +902,45 @@ export default function AnunciarPage() {
           <p className="text-xs text-slate-500 mt-2">
             O comprador entrará em contato diretamente por esse número. Inclua DDD.
           </p>
+
+          <div className="flex flex-col gap-1 pt-2">
+            <label className="flex items-center gap-3 cursor-pointer min-h-[44px] py-1">
+              <input
+                type="checkbox"
+                checked={fields.acceptsCall}
+                onChange={(e) => setFields((f) => ({ ...f, acceptsCall: e.target.checked }))}
+                className="h-5 w-5 rounded border-slate-300 accent-[#F97316] flex-shrink-0"
+              />
+              <span className="text-sm text-slate-700">Aceito ligação pelo mesmo número</span>
+            </label>
+
+            <label className="flex items-center gap-3 cursor-pointer min-h-[44px] py-1">
+              <input
+                type="checkbox"
+                checked={showEmailInput}
+                onChange={(e) => {
+                  setShowEmailInput(e.target.checked);
+                  if (!e.target.checked) setFields((f) => ({ ...f, contactEmail: "" }));
+                }}
+                className="h-5 w-5 rounded border-slate-300 accent-[#F97316] flex-shrink-0"
+              />
+              <span className="text-sm text-slate-700">Aceito contato por e-mail</span>
+            </label>
+
+            {showEmailInput && (
+              <input
+                type="email"
+                name="contactEmail"
+                value={fields.contactEmail.trim()}
+                onChange={(e) => setFields((f) => ({ ...f, contactEmail: e.target.value }))}
+                onBlur={onBlur}
+                className={inputCls(err("contactEmail"))}
+                placeholder="seu@email.com (nunca exibido publicamente)"
+                autoComplete="email"
+              />
+            )}
+            {err("contactEmail") && <FieldError msg={err("contactEmail")} />}
+          </div>
         </section>
 
         {/* Plano */}
