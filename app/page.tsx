@@ -3,7 +3,7 @@ import { categoryGroups } from "@/lib/data/categories";
 import { getAllListings } from "@/lib/store";
 import ListingCard from "@/components/ListingCard";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const allListings = await getAllListings();
