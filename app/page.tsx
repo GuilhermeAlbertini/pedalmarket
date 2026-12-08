@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { categoryGroups } from "@/lib/data/categories";
-import { listings } from "@/lib/data/listings";
+import { getAllListings } from "@/lib/store";
 import ListingCard from "@/components/ListingCard";
 
-export default function HomePage() {
-  const featured = listings.filter((l) => l.plan !== "free").slice(0, 4);
-  const totalListings = listings.length;
+export const revalidate = 60;
+
+export default async function HomePage() {
+  const allListings = await getAllListings();
+  const featured = allListings.filter((l) => l.plan !== "free").slice(0, 4);
+  const totalListings = allListings.length;
 
   return (
     <>
@@ -143,7 +146,7 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {listings
+              {allListings
                 .filter((l) => l.plan === "free")
                 .slice(0, 8)
                 .map((listing) => (

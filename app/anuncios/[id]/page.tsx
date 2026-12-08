@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { listings } from "@/lib/data/listings";
 import { getListingById } from "@/lib/store";
 import { findBySlug } from "@/lib/data/categories";
 import PhotoGallery from "@/components/PhotoGallery";
@@ -77,12 +76,12 @@ function formatDate(iso: string): string {
 }
 
 export async function generateStaticParams() {
-  return listings.map((l) => ({ id: l.id }));
+  return [];
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const listing = listings.find((l) => l.id === id) ?? await getListingById(id);
+  const listing = await getListingById(id);
   if (!listing) return {};
 
   const title = listing.title;
@@ -116,7 +115,7 @@ export default async function ListingDetailPage({ params }: { params: Params }) 
 
   if (!/^(?:\d+|s-\d+-[a-f0-9]{8,})$/.test(id)) notFound();
 
-  const listing = listings.find((l) => l.id === id) ?? await getListingById(id);
+  const listing = await getListingById(id);
   if (!listing) notFound();
 
   const groupInfo = findBySlug(listing.group);

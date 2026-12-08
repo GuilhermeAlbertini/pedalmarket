@@ -1,7 +1,6 @@
 import { createHash } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import type { Listing } from "@/types";
-import { listings as mockListings } from "@/lib/data/listings";
 
 export const LISTING_ID_REGEX = /^(?:\d+|s-\d+-[a-f0-9]{8,})$/;
 
@@ -164,17 +163,15 @@ export async function getAllListings(): Promise<Listing[]> {
       .order("plan", { ascending: false })
       .order("created_at", { ascending: false });
 
-    if (error || !data) return mockListings;
-    return [...mockListings, ...data.map(fromDb)];
+    if (error || !data) return [];
+    return data.map(fromDb);
   } catch {
-    return mockListings;
+    return [];
   }
 }
 
 export async function getListingById(id: string): Promise<Listing | undefined> {
-  if (!id.startsWith("s-")) {
-    return mockListings.find((l) => l.id === id);
-  }
+  if (!id.startsWith("s-")) return undefined;
   try {
     const { data } = await supabaseAdmin
       .from("listings")

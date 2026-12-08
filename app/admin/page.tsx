@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { readSubmitted } from "@/lib/store";
 import { readReports } from "@/lib/reports-store";
 import { readPrivacyRequests, getWorkdayDeadline } from "@/lib/privacy-requests-store";
+import { verifyAdminCookie } from "@/lib/admin-auth";
 import { setListingStatus } from "./actions";
 import { setReportStatus } from "./report-actions";
 import { setPrivacyRequestStatus } from "./privacy-actions";
@@ -77,6 +80,10 @@ const privacyTypeLabel: Record<string, string> = {
 };
 
 async function AdminContent() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("pm_admin_token")?.value;
+  if (!(await verifyAdminCookie(token))) redirect("/admin/login");
+
   const submitted = await readSubmitted();
   const reports = await readReports();
   const privacyRequests = await readPrivacyRequests();

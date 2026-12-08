@@ -628,8 +628,8 @@ export default function AnunciarPage() {
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {plans.map((plan) => {
-              const isSelected = selectedPlan === plan.slug;
               const isFree = plan.priceCents === 0;
+              const isSelected = selectedPlan === plan.slug;
               const isStore = plan.slug === "store";
               const price = isFree
                 ? "Grátis"
@@ -637,6 +637,34 @@ export default function AnunciarPage() {
                     style: "currency",
                     currency: "BRL",
                   });
+
+              if (!isFree) {
+                return (
+                  <div
+                    key={plan.slug}
+                    className="relative text-left rounded-2xl p-5 border-2 border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed"
+                  >
+                    <span className="absolute top-3 right-3 inline-block bg-slate-200 text-slate-500 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest">
+                      Em breve
+                    </span>
+                    <p className="font-black text-base mb-0.5 text-slate-400">{plan.name}</p>
+                    <p className="text-xl font-black text-slate-400">
+                      {price}
+                      <span className="text-xs font-normal text-slate-400 ml-1">
+                        {isStore ? "/mês" : "/anúncio"}
+                      </span>
+                    </p>
+                    <ul className="mt-3 flex flex-col gap-1.5">
+                      {plan.perks.slice(0, 3).map((p) => (
+                        <li key={p} className="text-xs text-slate-400 flex gap-1.5 items-start">
+                          <span className="mt-0.5">✓</span>
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              }
 
               return (
                 <button
@@ -654,20 +682,8 @@ export default function AnunciarPage() {
                       </svg>
                     </span>
                   )}
-                  {plan.recommended && (
-                    <span className="inline-block bg-[#F97316] text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest mb-2">
-                      Mais popular
-                    </span>
-                  )}
                   <p className="font-black text-base mb-0.5 text-[#0F172A]">{plan.name}</p>
-                  <p className="text-xl font-black text-[#1E3A5F]">
-                    {price}
-                    {!isFree && (
-                      <span className="text-xs font-normal text-slate-500 ml-1">
-                        {isStore ? "/mês" : "/anúncio"}
-                      </span>
-                    )}
-                  </p>
+                  <p className="text-xl font-black text-[#1E3A5F]">{price}</p>
                   <ul className="mt-3 flex flex-col gap-1.5">
                     {plan.perks.slice(0, 3).map((p) => (
                       <li key={p} className="text-xs text-slate-500 flex gap-1.5 items-start">
@@ -676,9 +692,7 @@ export default function AnunciarPage() {
                       </li>
                     ))}
                     {plan.perks.length > 3 && (
-                      <li className="text-xs text-slate-500">
-                        + {plan.perks.length - 3} mais benefícios
-                      </li>
+                      <li className="text-xs text-slate-500">+ {plan.perks.length - 3} mais benefícios</li>
                     )}
                   </ul>
                 </button>

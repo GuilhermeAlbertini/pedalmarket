@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listings as mockListings } from "@/lib/data/listings";
 import { getListingById, LISTING_ID_REGEX } from "@/lib/store";
 
 const CONTACT_MAX = 20;
@@ -40,7 +39,7 @@ export async function POST(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const listing = mockListings.find((l) => l.id === id) ?? await getListingById(id);
+  const listing = await getListingById(id);
   if (!listing) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
