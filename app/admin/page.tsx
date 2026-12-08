@@ -8,6 +8,7 @@ import { readReports } from "@/lib/reports-store";
 import { readPrivacyRequests, getWorkdayDeadline } from "@/lib/privacy-requests-store";
 import { verifyAdminCookie } from "@/lib/admin-auth";
 import { setListingStatus, deleteListingAction } from "./actions";
+import { DeleteListingButton } from "./DeleteListingButton";
 import { setReportStatus } from "./report-actions";
 import { setPrivacyRequestStatus } from "./privacy-actions";
 import type { StoredListing } from "@/lib/store";
@@ -370,21 +371,10 @@ async function AdminContent() {
                         </button>
                       </form>
                     )}
-                    <form
+                    <DeleteListingButton
                       action={deleteListingAction.bind(null, listing.id)}
-                      onSubmit={(e) => {
-                        if (!confirm(`Excluir permanentemente "${listing.title}"? Esta ação não pode ser desfeita.`)) {
-                          e.preventDefault();
-                        }
-                      }}
-                    >
-                      <button
-                        type="submit"
-                        className="text-xs font-semibold px-3 h-8 flex items-center rounded-lg border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
-                      >
-                        Excluir
-                      </button>
-                    </form>
+                      title={listing.title}
+                    />
                   </div>
                 </div>
               </div>
