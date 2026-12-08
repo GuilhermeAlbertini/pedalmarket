@@ -30,11 +30,15 @@ export async function computeAdminToken(): Promise<string> {
 
 export async function verifyAdminCookie(value: string | undefined): Promise<boolean> {
   if (!value) return false;
-  const expected = await computeAdminToken();
-  if (value.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < value.length; i++) {
-    diff |= value.charCodeAt(i) ^ expected.charCodeAt(i);
+  try {
+    const expected = await computeAdminToken();
+    if (value.length !== expected.length) return false;
+    let diff = 0;
+    for (let i = 0; i < value.length; i++) {
+      diff |= value.charCodeAt(i) ^ expected.charCodeAt(i);
+    }
+    return diff === 0;
+  } catch {
+    return false;
   }
-  return diff === 0;
 }
