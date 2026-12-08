@@ -134,14 +134,13 @@ const submitSchema = z
     negotiable: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
+    const needsGroupset = !["urbana", "urbana-eletrica", "mtb-eletrica"].includes(data.subcategoria);
     if (!data.tamanho?.trim())
       ctx.addIssue({ code: "custom", path: ["tamanho"], message: "Obrigatório" });
     if (!data.material?.trim())
       ctx.addIssue({ code: "custom", path: ["material"], message: "Selecione o material" });
-    if (!data.grupo?.trim())
+    if (needsGroupset && !data.grupo?.trim())
       ctx.addIssue({ code: "custom", path: ["grupo"], message: "Obrigatório" });
-    if (!data.rodas?.trim())
-      ctx.addIssue({ code: "custom", path: ["rodas"], message: "Obrigatório" });
   });
 
 export type SubmitResult =

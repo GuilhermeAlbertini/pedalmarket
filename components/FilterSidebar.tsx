@@ -3,6 +3,16 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+const BR_STATE_NAMES: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas",
+  BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo",
+  GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul",
+  MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná",
+  PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte",
+  RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina",
+  SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
+
 type Props = {
   states: string[];
   brands?: string[];
@@ -104,7 +114,7 @@ export default function FilterSidebar({ states, brands = [], hideClear = false, 
 
   const hasFilters =
     ["categoria","estado","tamanho","precoMin","precoMax","busca",
-     "marca","anoMin","condicao","material","freio","aro","suspensao",
+     "marca","anoMin","anoMax","condicao","material","freio","aro","suspensao",
      "tier","velocidades","aceita_troca","negociavel"]
       .some((k) => activeParams.has(k));
 
@@ -208,7 +218,7 @@ export default function FilterSidebar({ states, brands = [], hideClear = false, 
       <Divider title="Localização" />
       <select value={activeParams.get("estado") ?? ""} onChange={(e) => update("estado", e.target.value)} className={sel}>
         <option value="">Todos os estados</option>
-        {states.map((s) => <option key={s} value={s}>{s}</option>)}
+        {states.map((s) => <option key={s} value={s}>{BR_STATE_NAMES[s] ?? s}</option>)}
       </select>
 
       {/* Ordenação + Marca + Ano */}
@@ -221,9 +231,15 @@ export default function FilterSidebar({ states, brands = [], hideClear = false, 
           </select>
         )}
         <select value={activeParams.get("anoMin") ?? ""} onChange={(e) => update("anoMin", e.target.value)} className={sel}>
-          <option value="">Qualquer ano</option>
-          {[2025,2024,2023,2022,2021,2020].map((y) => (
+          <option value="">Ano: a partir de</option>
+          {[2026,2025,2024,2023,2022,2021,2020,2018,2016].map((y) => (
             <option key={y} value={String(y)}>{y}+</option>
+          ))}
+        </select>
+        <select value={activeParams.get("anoMax") ?? ""} onChange={(e) => update("anoMax", e.target.value)} className={sel}>
+          <option value="">Ano: até</option>
+          {[2024,2023,2022,2021,2020,2018,2016,2014,2010].map((y) => (
+            <option key={y} value={String(y)}>até {y}</option>
           ))}
         </select>
         <select value={activeParams.get("ordem") ?? ""} onChange={(e) => update("ordem", e.target.value)} className={sel}>

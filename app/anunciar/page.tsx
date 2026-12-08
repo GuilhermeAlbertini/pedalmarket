@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ChangeEvent, type FocusEvent, type FormEvent } from "react";
+import { useState, useEffect, useRef, useTransition, type ChangeEvent, type FocusEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { z } from "zod";
 import { categoryGroups } from "@/lib/data/categories";
@@ -42,7 +42,7 @@ const formSchema = z
     suspensionType: z.string().optional(),
     numeroSerie:    z.string().min(3, "Mínimo 3 caracteres"),
     condicao:       z.string().min(1, "Selecione a condição"),
-    preco:          z.coerce.number().positive("Deve ser maior que R$ 0"),
+    preco:          z.coerce.number().positive("Deve ser maior que R$ 0").max(200000, "Valor máximo: R$ 200.000"),
     cidade:         z.string().min(1, "Obrigatório"),
     estado:         z.string().min(1, "Selecione o estado"),
     whatsapp:       z
@@ -74,14 +74,13 @@ const formSchema = z
     termsAccepted:    z.boolean().refine((v) => v === true, "Aceite dos termos é obrigatório"),
   })
   .superRefine((data, ctx) => {
+    const needsGroupset = !["urbana", "urbana-eletrica", "mtb-eletrica"].includes(data.subcategoria);
     if (!data.tamanho?.trim())
       ctx.addIssue({ code: "custom", path: ["tamanho"], message: "Obrigatório" });
     if (!data.material?.trim())
       ctx.addIssue({ code: "custom", path: ["material"], message: "Selecione o material" });
-    if (!data.grupo?.trim())
+    if (needsGroupset && !data.grupo?.trim())
       ctx.addIssue({ code: "custom", path: ["grupo"], message: "Obrigatório" });
-    if (!data.rodas?.trim())
-      ctx.addIssue({ code: "custom", path: ["rodas"], message: "Obrigatório" });
     if (data.marca === "outra" && !data.marcaCustom?.trim())
       ctx.addIssue({ code: "custom", path: ["marcaCustom"], message: "Informe o nome da marca" });
     if (data.tamanho === "outro" && !data.tamanhoCustom?.trim())
@@ -202,6 +201,19 @@ export default function AnunciarPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [photos, setPhotos] = useState<string[]>([]);
+
+  const titleAutoRef = useRef(false);
+
+  useEffect(() => {
+    const marca = fields.marca === "outra" ? fields.marcaCustom : fields.marca;
+    if (marca && fields.modelo && fields.ano) {
+      const auto = `${marca} ${fields.modelo} ${fields.ano}`.trim();
+      if (!fields.titulo || titleAutoRef.current) {
+        setFields((f) => ({ ...f, titulo: auto }));
+        titleAutoRef.current = true;
+      }
+    }
+  }, [fields.marca, fields.marcaCustom, fields.modelo, fields.ano]);
 
   const parsed = formSchema.safeParse(fields);
   const ferr = parsed.success ? {} : parsed.error.flatten().fieldErrors;
@@ -332,7 +344,7 @@ export default function AnunciarPage() {
                 id="field-titulo"
                 name="titulo"
                 value={fields.titulo}
-                onChange={onChange}
+                onChange={(e) => { titleAutoRef.current = false; onChange(e); }}
                 onBlur={onBlur}
                 className={inputCls(err("titulo"))}
                 placeholder="Ex: Trek Émonda SL 6 Disc 2022"

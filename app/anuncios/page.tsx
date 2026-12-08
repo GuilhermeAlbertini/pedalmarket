@@ -48,6 +48,7 @@ type FlatParams = {
   page: string;
   marca: string;
   anoMin: number;
+  anoMax: number;
   condicao: string[];
   material: string[];
   freio: string[];
@@ -58,6 +59,10 @@ type FlatParams = {
   aceita_troca: string;
   negociavel: string;
 };
+
+const subNameMap = new Map(
+  categoryGroups.flatMap((g) => g.subcategories.map((s) => [s.slug, s.name]))
+);
 
 function applyFilters(all: Listing[], sp: FlatParams): Listing[] {
   const filtered = all.filter((l) => {
@@ -72,10 +77,13 @@ function applyFilters(all: Listing[], sp: FlatParams): Listing[] {
     if (sp.precoMax && l.priceCents > Number(sp.precoMax) * 100) return false;
     if (sp.busca) {
       const q = sp.busca.toLowerCase();
+      const subName = subNameMap.get(l.subcategory)?.toLowerCase() ?? "";
       if (
         !l.title.toLowerCase().includes(q) &&
         !l.brand.toLowerCase().includes(q) &&
-        !l.model.toLowerCase().includes(q)
+        !l.model.toLowerCase().includes(q) &&
+        !l.description.toLowerCase().includes(q) &&
+        !subName.includes(q)
       )
         return false;
     }
@@ -102,6 +110,7 @@ function applyFilters(all: Listing[], sp: FlatParams): Listing[] {
     if (sp.negociavel === "1" && !l.negotiable) return false;
     if (sp.marca && !l.brand.toLowerCase().includes(sp.marca.toLowerCase())) return false;
     if (sp.anoMin > 0 && l.year < sp.anoMin) return false;
+    if (sp.anoMax > 0 && l.year > sp.anoMax) return false;
     return true;
   });
 
@@ -127,6 +136,7 @@ function buildPageUrl(sp: FlatParams, page: number): string {
   if (sp.ordem) params.set("ordem", sp.ordem);
   if (sp.marca) params.set("marca", sp.marca);
   if (sp.anoMin > 0) params.set("anoMin", String(sp.anoMin));
+  if (sp.anoMax > 0) params.set("anoMax", String(sp.anoMax));
   sp.condicao.forEach((c) => params.append("condicao", c));
   sp.material.forEach((m) => params.append("material", m));
   sp.freio.forEach((f) => params.append("freio", f));
@@ -159,6 +169,7 @@ export default async function AnunciosPage({
     page: getString(sp.page),
     marca: getString(sp.marca),
     anoMin: sp.anoMin ? parseInt(getString(sp.anoMin), 10) : 0,
+    anoMax: sp.anoMax ? parseInt(getString(sp.anoMax), 10) : 0,
     condicao: getArray(sp.condicao),
     material: getArray(sp.material),
     freio: getArray(sp.freio),
@@ -225,7 +236,11 @@ export default async function AnunciosPage({
 
           {results.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-              <span className="text-6xl">🔍</span>
+              <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center">
+                <svg className="w-8 h-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
               <div>
                 <h3 className="text-lg font-bold mb-1 text-[#0F172A]">Nenhum anúncio encontrado</h3>
                 <p className="text-slate-500 text-sm max-w-xs mx-auto">

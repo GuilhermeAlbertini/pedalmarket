@@ -1,13 +1,13 @@
 export type Subcategory = {
   slug: string;
   name: string;
-  icon: string;
+  icon?: string;
 };
 
 export type CategoryGroup = {
   slug: string;
   name: string;
-  icon: string;
+  icon?: string;
   subcategories: Subcategory[];
 };
 
