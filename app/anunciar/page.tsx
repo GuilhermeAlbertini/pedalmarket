@@ -5,6 +5,9 @@ import Link from "next/link";
 import { z } from "zod";
 import { categoryGroups } from "@/lib/data/categories";
 import { plans } from "@/lib/data/plans";
+import { BIKE_BRANDS } from "@/lib/data/brands";
+import { GROUPSET_GROUPS } from "@/lib/data/groupsets";
+import { FRAME_SIZES } from "@/lib/data/frameSizes";
 import { submitListing } from "./actions";
 import PhotoUploader from "@/components/PhotoUploader";
 import type { PlanSlug } from "@/types";
@@ -16,7 +19,7 @@ const BR_STATES = [
 ];
 
 const CURRENT_YEAR = new Date().getFullYear();
-
+const YEARS = Array.from({ length: CURRENT_YEAR - 1979 }, (_, i) => CURRENT_YEAR - i);
 
 const formSchema = z
   .object({
@@ -25,11 +28,14 @@ const formSchema = z
     titulo:         z.string().min(5, "Mínimo de 5 caracteres").max(120, "Máximo de 120 caracteres"),
     descricao:      z.string().min(20, "Mínimo de 20 caracteres"),
     marca:          z.string().min(1, "Obrigatório"),
+    marcaCustom:    z.string().optional(),
     modelo:         z.string().min(1, "Obrigatório"),
-    ano:            z.coerce.number().int().min(1980, "Mínimo 1980").max(CURRENT_YEAR, `Máximo ${CURRENT_YEAR}`),
+    ano:            z.string().min(1, "Selecione o ano"),
     tamanho:        z.string().optional(),
+    tamanhoCustom:  z.string().optional(),
     material:       z.string().optional(),
     grupo:          z.string().optional(),
+    grupoCustom:    z.string().optional(),
     rodas:          z.string().optional(),
     brakeType:      z.string().optional(),
     wheelDiameter:  z.string().optional(),
@@ -76,13 +82,23 @@ const formSchema = z
       ctx.addIssue({ code: "custom", path: ["grupo"], message: "Obrigatório" });
     if (!data.rodas?.trim())
       ctx.addIssue({ code: "custom", path: ["rodas"], message: "Obrigatório" });
+    if (data.marca === "outra" && !data.marcaCustom?.trim())
+      ctx.addIssue({ code: "custom", path: ["marcaCustom"], message: "Informe o nome da marca" });
+    if (data.tamanho === "outro" && !data.tamanhoCustom?.trim())
+      ctx.addIssue({ code: "custom", path: ["tamanhoCustom"], message: "Informe o tamanho do quadro" });
+    if (data.grupo === "outro" && !data.grupoCustom?.trim())
+      ctx.addIssue({ code: "custom", path: ["grupoCustom"], message: "Informe o grupo/câmbio" });
   });
 
 type FormFields = {
   grupoCategoria: string; subcategoria: string;
   titulo: string; descricao: string;
-  marca: string; modelo: string; ano: string;
-  tamanho: string; material: string; grupo: string; rodas: string;
+  marca: string; marcaCustom: string;
+  modelo: string; ano: string;
+  tamanho: string; tamanhoCustom: string;
+  material: string;
+  grupo: string; grupoCustom: string;
+  rodas: string;
   brakeType: string; wheelDiameter: string; suspensionType: string;
   groupsetTier: string; drivetrainSpeeds: string;
   acceptsTrade: boolean; negotiable: boolean;
@@ -99,8 +115,12 @@ type FieldKey = keyof FormFields;
 const EMPTY: FormFields = {
   grupoCategoria: "bikes", subcategoria: "",
   titulo: "", descricao: "",
-  marca: "", modelo: "", ano: "",
-  tamanho: "", material: "", grupo: "", rodas: "",
+  marca: "", marcaCustom: "",
+  modelo: "", ano: "",
+  tamanho: "", tamanhoCustom: "",
+  material: "",
+  grupo: "", grupoCustom: "",
+  rodas: "",
   brakeType: "", wheelDiameter: "", suspensionType: "",
   groupsetTier: "", drivetrainSpeeds: "",
   acceptsTrade: false, negotiable: false,
@@ -195,7 +215,6 @@ export default function AnunciarPage() {
     const { name, value } = e.target;
     setFields((prev) => {
       const next = { ...prev, [name]: value };
-      // Reset subcategory when group changes
       if (name === "grupoCategoria") next.subcategoria = "";
       return next;
     });
@@ -211,7 +230,13 @@ export default function AnunciarPage() {
     if (photos.length === 0) return;
     startTransition(async () => {
       const [foto1 = "", foto2 = "", foto3 = ""] = photos;
-      const result = await submitListing({ ...fields, plano: selectedPlan, foto1, foto2, foto3 });
+      const resolvedFields = {
+        ...fields,
+        marca: fields.marca === "outra" ? fields.marcaCustom.trim() : fields.marca,
+        tamanho: fields.tamanho === "outro" ? fields.tamanhoCustom.trim() : fields.tamanho,
+        grupo: fields.grupo === "outro" ? fields.grupoCustom.trim() : fields.grupo,
+      };
+      const result = await submitListing({ ...resolvedFields, plano: selectedPlan, foto1, foto2, foto3 });
       if (result.ok) {
         setSubmitted(true);
       } else {
@@ -290,7 +315,7 @@ export default function AnunciarPage() {
               <option value="">Selecione a categoria</option>
               {selectedGroup.subcategories.map((s) => (
                 <option key={s.slug} value={s.slug}>
-                  {s.icon} {s.name}
+                  {s.name}
                 </option>
               ))}
             </select>
@@ -327,18 +352,39 @@ export default function AnunciarPage() {
             </Field>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Marca" error={err("marca")}>
-                <input
-                  type="text"
-                  name="marca"
-                  value={fields.marca}
-                  onChange={onChange}
-                  onBlur={onBlur}
-                  className={inputCls(err("marca"))}
-                  placeholder="Ex: Trek, Specialized, Scott..."
-                  autoComplete="off"
-                />
-              </Field>
+              {/* Marca — picklist */}
+              <div className="flex flex-col gap-2">
+                <Field label="Marca" error={err("marca")}>
+                  <select
+                    name="marca"
+                    value={fields.marca}
+                    onChange={onChange}
+                    onBlur={onBlur}
+                    className={selectCls(err("marca"))}
+                  >
+                    <option value="">Selecione a marca</option>
+                    {BIKE_BRANDS.map((b) => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                    <option value="outra">Outra marca</option>
+                  </select>
+                </Field>
+                {fields.marca === "outra" && (
+                  <input
+                    type="text"
+                    name="marcaCustom"
+                    value={fields.marcaCustom}
+                    onChange={onChange}
+                    onBlur={onBlur}
+                    className={inputCls(err("marcaCustom"))}
+                    placeholder="Nome da marca"
+                    autoComplete="off"
+                    autoFocus
+                  />
+                )}
+                {err("marcaCustom") && <FieldError msg={err("marcaCustom")} />}
+              </div>
+
               <Field label="Modelo" error={err("modelo")}>
                 <input
                   type="text"
@@ -347,26 +393,27 @@ export default function AnunciarPage() {
                   onChange={onChange}
                   onBlur={onBlur}
                   className={inputCls(err("modelo"))}
-                  placeholder="Ex: Dura-Ace PD-R9100"
+                  placeholder="Ex: Émonda SL 6 Disc"
                   autoComplete="off"
                 />
               </Field>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Ano — select */}
               <Field label="Ano" error={err("ano")}>
-                <input
-                  type="number"
+                <select
                   name="ano"
                   value={fields.ano}
                   onChange={onChange}
                   onBlur={onBlur}
-                  className={inputCls(err("ano"))}
-                  placeholder="Ex: 2023"
-                  min={1980}
-                  max={CURRENT_YEAR}
-                  inputMode="numeric"
-                />
+                  className={selectCls(err("ano"))}
+                >
+                  <option value="">Selecione o ano</option>
+                  {YEARS.map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
               </Field>
 
               <Field label="Condição" error={err("condicao")}>
@@ -388,17 +435,51 @@ export default function AnunciarPage() {
 
             {/* Bike fields */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Tamanho do quadro" error={err("tamanho")}>
-                <input
-                  type="text"
-                  name="tamanho"
-                  value={fields.tamanho}
-                  onChange={onChange}
-                  onBlur={onBlur}
-                  className={inputCls(err("tamanho"))}
-                  placeholder="Ex: 54, M, L, 17..."
-                />
-              </Field>
+              {/* Tamanho — picklist */}
+              <div className="flex flex-col gap-2">
+                <Field label="Tamanho do quadro" error={err("tamanho")}>
+                  <select
+                    name="tamanho"
+                    value={fields.tamanho}
+                    onChange={onChange}
+                    onBlur={onBlur}
+                    className={selectCls(err("tamanho"))}
+                  >
+                    <option value="">Selecione o tamanho</option>
+                    <optgroup label="Alfa (road, MTB, gravel)">
+                      {["XS", "S", "M", "L", "XL", "XXL"].map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Numérico cm (road/gravel)">
+                      {["44","46","47","48","49","50","51","52","53","54","55","56","57","58","60","62"].map((s) => (
+                        <option key={s} value={s}>{s} cm</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label='Numérico " (MTB legacy)'>
+                      {['13"','15"','17"','19"','21"'].map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </optgroup>
+                    <option value="outro">Outro tamanho</option>
+                  </select>
+                </Field>
+                {fields.tamanho === "outro" && (
+                  <input
+                    type="text"
+                    name="tamanhoCustom"
+                    value={fields.tamanhoCustom}
+                    onChange={onChange}
+                    onBlur={onBlur}
+                    className={inputCls(err("tamanhoCustom"))}
+                    placeholder="Ex: 56.5, 580mm..."
+                    autoComplete="off"
+                    autoFocus
+                  />
+                )}
+                {err("tamanhoCustom") && <FieldError msg={err("tamanhoCustom")} />}
+              </div>
+
               <Field label="Material do quadro" error={err("material")}>
                 <select
                   name="material"
@@ -416,19 +497,46 @@ export default function AnunciarPage() {
                 </select>
               </Field>
             </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Grupo / Câmbio" error={err("grupo")}>
-                <input
-                  type="text"
-                  name="grupo"
-                  value={fields.grupo}
-                  onChange={onChange}
-                  onBlur={onBlur}
-                  className={inputCls(err("grupo"))}
-                  placeholder="Ex: Shimano Ultegra R8000"
-                />
-              </Field>
-              <Field label="Rodas / Aro" error={err("rodas")}>
+              {/* Grupo/Câmbio — grouped picklist */}
+              <div className="flex flex-col gap-2">
+                <Field label="Grupo / Câmbio" error={err("grupo")}>
+                  <select
+                    name="grupo"
+                    value={fields.grupo}
+                    onChange={onChange}
+                    onBlur={onBlur}
+                    className={selectCls(err("grupo"))}
+                  >
+                    <option value="">Selecione o grupo</option>
+                    {GROUPSET_GROUPS.map((g) => (
+                      <optgroup key={g.brand} label={g.brand}>
+                        {g.options.map((o) => (
+                          <option key={o} value={o}>{o}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    <option value="outro">Outro grupo</option>
+                  </select>
+                </Field>
+                {fields.grupo === "outro" && (
+                  <input
+                    type="text"
+                    name="grupoCustom"
+                    value={fields.grupoCustom}
+                    onChange={onChange}
+                    onBlur={onBlur}
+                    className={inputCls(err("grupoCustom"))}
+                    placeholder="Ex: Rotor Aldhu, e*thirteen..."
+                    autoComplete="off"
+                    autoFocus
+                  />
+                )}
+                {err("grupoCustom") && <FieldError msg={err("grupoCustom")} />}
+              </div>
+
+              <Field label="Rodas / Wheelset" error={err("rodas")}>
                 <input
                   type="text"
                   name="rodas"
@@ -436,7 +544,7 @@ export default function AnunciarPage() {
                   onChange={onChange}
                   onBlur={onBlur}
                   className={inputCls(err("rodas"))}
-                  placeholder="Ex: Bontrager Paradigm Elite"
+                  placeholder="Ex: Mavic Ksyrium, Bontrager Paradigm..."
                 />
               </Field>
             </div>
