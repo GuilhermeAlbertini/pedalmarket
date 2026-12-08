@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { updateStatus, LISTING_ID_REGEX } from "@/lib/store";
+import { updateStatus, deleteListing, LISTING_ID_REGEX } from "@/lib/store";
 import { verifyAdminCookie } from "@/lib/admin-auth";
 import type { StoredListing } from "@/lib/store";
 
@@ -32,4 +32,14 @@ export async function setListingStatus(
   revalidatePath("/admin");
   revalidatePath("/anuncios");
   revalidatePath(`/anuncios/${id}`);
+}
+
+export async function deleteListingAction(id: string): Promise<void> {
+  await requireAdmin();
+
+  if (!LISTING_ID_REGEX.test(id)) throw new Error("Invalid id");
+
+  await deleteListing(id);
+  revalidatePath("/admin");
+  revalidatePath("/anuncios");
 }

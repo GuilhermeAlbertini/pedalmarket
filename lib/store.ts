@@ -153,6 +153,11 @@ export async function updateStatus(
     .eq("id", id);
 }
 
+export async function deleteListing(id: string): Promise<void> {
+  await supabaseAdmin.from("listing_consent_audit").delete().eq("listing_id", id);
+  await supabaseAdmin.from("listings").delete().eq("id", id);
+}
+
 export async function getAllListings(): Promise<Listing[]> {
   try {
     const { data, error } = await supabaseAdmin
