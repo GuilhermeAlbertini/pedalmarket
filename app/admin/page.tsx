@@ -6,11 +6,13 @@ import { redirect } from "next/navigation";
 import { readSubmitted } from "@/lib/store";
 import { readReports } from "@/lib/reports-store";
 import { readPrivacyRequests, getWorkdayDeadline } from "@/lib/privacy-requests-store";
+import { getPendingFlags } from "@/lib/serial-registry";
 import { verifyAdminCookie } from "@/lib/admin-auth";
 import { setListingStatus, deleteListingAction } from "./actions";
 import { DeleteListingButton } from "./DeleteListingButton";
 import { setReportStatus } from "./report-actions";
 import { setPrivacyRequestStatus } from "./privacy-actions";
+import { resolveSerialFlagAction } from "./serial-actions";
 import type { StoredListing } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -88,6 +90,7 @@ async function AdminContent() {
   const submitted = await readSubmitted();
   const reports = await readReports();
   const privacyRequests = await readPrivacyRequests();
+  const serialFlags = await getPendingFlags().catch(() => []);
 
   const counts = {
     total: submitted.length,
@@ -196,6 +199,78 @@ async function AdminContent() {
                       </form>
                     )}
                   </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Denúncias de serial roubado */}
+      <div className="mb-10">
+        <h2 className="text-lg font-black text-[#0F172A] mb-4">
+          Seriais denunciados{" "}
+          <span className="text-sm font-normal text-slate-500">
+            ({serialFlags.filter((f) => f.status === "pending").length} pendentes)
+          </span>
+        </h2>
+        {serialFlags.length === 0 ? (
+          <p className="text-sm text-slate-400 py-6 text-center border border-slate-100 rounded-xl">
+            Nenhuma denúncia de serial recebida.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {serialFlags.map((f) => {
+              const isPending = f.status === "pending";
+              return (
+                <div
+                  key={f.id}
+                  className={`flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl border ${
+                    isPending ? "border-red-200 bg-red-50" : "border-slate-200 bg-white"
+                  }`}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                        isPending ? "bg-red-100 text-red-700" :
+                        f.status === "confirmed" ? "bg-emerald-100 text-emerald-700" :
+                        "bg-slate-100 text-slate-500"
+                      }`}>
+                        {isPending ? "Pendente" : f.status === "confirmed" ? "Confirmada" : "Descartada"}
+                      </span>
+                      <span className="text-xs font-mono font-bold text-slate-700">{f.serial_raw ?? f.serial_norm}</span>
+                      {f.report_source !== "user" && (
+                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wide">
+                          {f.report_source}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {new Date(f.created_at).toLocaleDateString("pt-BR")}
+                      {f.reported_by && ` · ${f.reported_by}`}
+                      {f.bo_number && ` · B.O. ${f.bo_number}`}
+                    </p>
+                    {f.notes && <p className="text-xs text-slate-600 mt-1">{f.notes}</p>}
+                    {f.status !== "pending" && f.resolved_by && (
+                      <p className="text-xs text-slate-400 mt-1">
+                        Resolvida por {f.resolved_by} em {f.resolved_at ? new Date(f.resolved_at).toLocaleDateString("pt-BR") : "—"}
+                      </p>
+                    )}
+                  </div>
+                  {isPending && (
+                    <div className="flex gap-2 flex-shrink-0">
+                      <form action={resolveSerialFlagAction.bind(null, f.id, "confirmed")}>
+                        <button className="text-xs font-semibold px-3 h-8 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 transition-colors whitespace-nowrap">
+                          Confirmar roubada
+                        </button>
+                      </form>
+                      <form action={resolveSerialFlagAction.bind(null, f.id, "dismissed")}>
+                        <button className="text-xs font-semibold px-3 h-8 rounded-lg border border-slate-200 text-slate-500 hover:text-[#0F172A] transition-colors">
+                          Descartar
+                        </button>
+                      </form>
+                    </div>
+                  )}
                 </div>
               );
             })}

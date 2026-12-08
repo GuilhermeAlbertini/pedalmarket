@@ -202,6 +202,8 @@ export default function AnunciarPage() {
   const [isPending, startTransition] = useTransition();
   const [photos, setPhotos] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState<{ min: number; max: number; count: number } | null>(null);
+  const [serialStatus, setSerialStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
+  const [serialConflictId, setSerialConflictId] = useState<string | undefined>();
 
   const titleAutoRef = useRef(false);
 
@@ -231,6 +233,19 @@ export default function AnunciarPage() {
     const marca = fields.marca === "outra" ? "" : fields.marca;
     fetchPriceRange(fields.subcategoria, fields.condicao, marca);
   }, [fields.subcategoria, fields.condicao, fields.marca, fetchPriceRange]);
+
+  async function checkSerialDuplicate(value: string) {
+    if (value.length < 3) return;
+    setSerialStatus("checking");
+    try {
+      const res = await fetch(`/api/serial/check?q=${encodeURIComponent(value)}`);
+      const data = await res.json() as { available: boolean; listingId?: string };
+      setSerialStatus(data.available ? "available" : "taken");
+      setSerialConflictId(data.listingId);
+    } catch {
+      setSerialStatus("idle");
+    }
+  }
 
   const parsed = formSchema.safeParse(fields);
   const ferr = parsed.success ? {} : parsed.error.flatten().fieldErrors;
@@ -275,7 +290,7 @@ export default function AnunciarPage() {
   }
 
   const selectedGroup = categoryGroups[0];
-  const isInvalid = !parsed.success || photos.length === 0;
+  const isInvalid = !parsed.success || photos.length === 0 || serialStatus === "taken";
 
   if (submitted) {
     return (
@@ -652,22 +667,83 @@ export default function AnunciarPage() {
               </label>
             </div>
 
-            <Field label="Número de série" error={err("numeroSerie")} id="field-numeroSerie">
-              <input
-                type="text"
-                id="field-numeroSerie"
-                name="numeroSerie"
-                value={fields.numeroSerie}
-                onChange={onChange}
-                onBlur={onBlur}
-                className={inputCls(err("numeroSerie"))}
-                placeholder="Ex: WTU123456789 (encontrado no quadro ou nota fiscal)"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-              />
-              <p className="text-xs text-slate-400 mt-1">Exibido publicamente no anúncio para segurança do comprador</p>
+            <Field
+              label="Número de série"
+              error={serialStatus === "taken" ? "Este serial já está em um anúncio ativo" : err("numeroSerie")}
+              id="field-numeroSerie"
+            >
+              <div className="relative">
+                <input
+                  type="text"
+                  id="field-numeroSerie"
+                  name="numeroSerie"
+                  value={fields.numeroSerie}
+                  onChange={(e) => {
+                    onChange(e);
+                    setSerialStatus("idle");
+                    setSerialConflictId(undefined);
+                  }}
+                  onBlur={(e) => {
+                    onBlur(e);
+                    checkSerialDuplicate(e.target.value.trim());
+                  }}
+                  className={inputCls(serialStatus === "taken" ? "taken" : err("numeroSerie"))}
+                  placeholder="Ex: WTU123456789 (encontrado no quadro ou nota fiscal)"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                />
+                {serialStatus === "checking" && (
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                    <svg className="w-4 h-4 text-slate-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                    </svg>
+                  </span>
+                )}
+                {serialStatus === "available" && (
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                    <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                  </span>
+                )}
+                {serialStatus === "taken" && (
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                    <svg className="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </span>
+                )}
+              </div>
+              {serialStatus === "taken" && serialConflictId && (
+                <p className="text-xs text-red-600 mt-1.5 flex items-center gap-1.5">
+                  <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                  </svg>
+                  Este serial já está registrado em{" "}
+                  <a href={`/anuncios/${serialConflictId}`} target="_blank" className="underline font-semibold">
+                    um anúncio ativo
+                  </a>
+                  . Se você é o proprietário legítimo, utilize{" "}
+                  <a href="/verificar" target="_blank" className="underline font-semibold">
+                    /verificar
+                  </a>{" "}
+                  para reportar.
+                </p>
+              )}
+              {serialStatus === "available" && (
+                <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
+                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                  </svg>
+                  Serial verificado — não há outros anúncios ativos com este número
+                </p>
+              )}
+              {serialStatus === "idle" && (
+                <p className="text-xs text-slate-400 mt-1">Exibido publicamente. Ajuda compradores a verificar a procedência da bike.</p>
+              )}
             </Field>
           </div>
         </section>
@@ -885,7 +961,7 @@ export default function AnunciarPage() {
                 className="mt-0.5 h-5 w-5 rounded border-slate-300 accent-[#F97316] flex-shrink-0"
               />
               <label htmlFor="ownershipDeclared" className="text-sm text-slate-600 leading-relaxed cursor-pointer">
-                Declaro, sob penas da lei, que sou o legítimo proprietário deste item e que ele não é produto de roubo, furto ou qualquer ilícito penal (<strong>Código Penal, Art. 180</strong>).
+                Declaro, sob as penas da lei (Art. 180 do Código Penal — Receptação), que sou o <strong>legítimo proprietário</strong> deste bem, que ele não é produto de roubo, furto ou qualquer ilícito penal, e que as informações prestadas, incluindo o número de série, são verdadeiras.
               </label>
             </div>
             {submitAttempted && !fields.ownershipDeclared && (

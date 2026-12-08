@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { headers } from "next/headers";
 import { appendListing } from "@/lib/store";
+import { checkSerialAvailable } from "@/lib/serial-registry";
 import type { PlanSlug } from "@/types";
 
 const TERMS_VERSION = "2026-12";
@@ -154,6 +155,16 @@ export async function submitListing(data: unknown): Promise<SubmitResult> {
   }
 
   const d = parsed.data;
+
+  // Block duplicate serial (defense in depth — client also checks via /api/serial/check)
+  const { available, listingId } = await checkSerialAvailable(d.numeroSerie);
+  if (!available) {
+    return {
+      ok: false,
+      error: `Este número de série já está registrado em um anúncio ativo (ID: ${listingId}). Se você é o proprietário legítimo e este anúncio é fraudulento, utilize a página /verificar para reportar.`,
+    };
+  }
+
   const photos = [
     d.foto1,
     ...(d.foto2?.trim() ? [d.foto2] : []),

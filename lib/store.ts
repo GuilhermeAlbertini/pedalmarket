@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { registerSerial } from "@/lib/serial-registry";
 import type { Listing } from "@/types";
 
 export const LISTING_ID_REGEX = /^(?:\d+|s-\d+-[a-f0-9]{8,})$/;
@@ -123,6 +124,11 @@ export async function appendListing(
 ): Promise<void> {
   const { error } = await supabaseAdmin.from("listings").insert(toDb(listing));
   if (error) throw new Error(error.message);
+
+  // Register serial in permanent log (non-blocking — failure doesn't abort the listing)
+  if (listing.serialNumber) {
+    registerSerial(listing).catch((e) => console.error("[serial-registry]", e));
+  }
 
   const cpfHash = createHash("sha256")
     .update(consent.ownerCpf + process.env.APP_CPF_SALT!)
