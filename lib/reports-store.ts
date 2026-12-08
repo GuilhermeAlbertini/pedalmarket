@@ -28,11 +28,15 @@ function fromDb(row: Record<string, unknown>): Report {
 }
 
 export async function readReports(): Promise<Report[]> {
-  const { data } = await supabaseAdmin
-    .from("reports")
-    .select("*")
-    .order("reported_at", { ascending: false });
-  return (data ?? []).map(fromDb);
+  try {
+    const { data } = await supabaseAdmin
+      .from("reports")
+      .select("*")
+      .order("reported_at", { ascending: false });
+    return (data ?? []).map(fromDb);
+  } catch {
+    return [];
+  }
 }
 
 export async function appendReport(report: Report): Promise<void> {

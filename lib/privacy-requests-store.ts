@@ -26,11 +26,15 @@ function fromDb(row: Record<string, unknown>): PrivacyRequest {
 }
 
 export async function readPrivacyRequests(): Promise<PrivacyRequest[]> {
-  const { data } = await supabaseAdmin
-    .from("privacy_requests")
-    .select("*")
-    .order("requested_at", { ascending: false });
-  return (data ?? []).map(fromDb);
+  try {
+    const { data } = await supabaseAdmin
+      .from("privacy_requests")
+      .select("*")
+      .order("requested_at", { ascending: false });
+    return (data ?? []).map(fromDb);
+  } catch {
+    return [];
+  }
 }
 
 export async function appendPrivacyRequest(request: PrivacyRequest): Promise<void> {

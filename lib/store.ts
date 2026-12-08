@@ -107,11 +107,15 @@ function fromDbToStored(row: Record<string, unknown>): StoredListing {
 }
 
 export async function readSubmitted(): Promise<StoredListing[]> {
-  const { data } = await supabaseAdmin
-    .from("listings")
-    .select("*")
-    .order("created_at", { ascending: false });
-  return (data ?? []).map(fromDbToStored);
+  try {
+    const { data } = await supabaseAdmin
+      .from("listings")
+      .select("*")
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(fromDbToStored);
+  } catch {
+    return [];
+  }
 }
 
 export async function appendListing(
@@ -151,27 +155,35 @@ export async function updateStatus(
 }
 
 export async function getAllListings(): Promise<Listing[]> {
-  const { data, error } = await supabaseAdmin
-    .from("listings")
-    .select("*")
-    .eq("status", "published")
-    .eq("listing_group", "bikes")
-    .order("plan", { ascending: false })
-    .order("created_at", { ascending: false });
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("listings")
+      .select("*")
+      .eq("status", "published")
+      .eq("listing_group", "bikes")
+      .order("plan", { ascending: false })
+      .order("created_at", { ascending: false });
 
-  if (error || !data) return mockListings;
-  return [...mockListings, ...data.map(fromDb)];
+    if (error || !data) return mockListings;
+    return [...mockListings, ...data.map(fromDb)];
+  } catch {
+    return mockListings;
+  }
 }
 
 export async function getListingById(id: string): Promise<Listing | undefined> {
   if (!id.startsWith("s-")) {
     return mockListings.find((l) => l.id === id);
   }
-  const { data } = await supabaseAdmin
-    .from("listings")
-    .select("*")
-    .eq("id", id)
-    .eq("status", "published")
-    .single();
-  return data ? fromDb(data) : undefined;
+  try {
+    const { data } = await supabaseAdmin
+      .from("listings")
+      .select("*")
+      .eq("id", id)
+      .eq("status", "published")
+      .single();
+    return data ? fromDb(data) : undefined;
+  } catch {
+    return undefined;
+  }
 }
