@@ -199,3 +199,34 @@ export async function getListingById(id: string): Promise<Listing | undefined> {
     return undefined;
   }
 }
+
+export async function anonymizeUserData(cpfHash: string): Promise<void> {
+  const { data: auditRows } = await supabaseAdmin
+    .from("listing_consent_audit")
+    .select("listing_id")
+    .eq("owner_cpf_hash", cpfHash);
+
+  const listingIds = (auditRows ?? []).map((r: { listing_id: string }) => r.listing_id);
+
+  if (listingIds.length > 0) {
+    await supabaseAdmin
+      .from("listings")
+      .update({
+        title: "[anúncio removido]",
+        description: "[removido por solicitação do titular — LGPD Art. 18]",
+        whatsapp: "00000000000",
+        contact_email: null,
+      })
+      .in("id", listingIds);
+  }
+
+  await supabaseAdmin
+    .from("listing_consent_audit")
+    .delete()
+    .eq("owner_cpf_hash", cpfHash);
+
+  await supabaseAdmin
+    .from("seller_profiles")
+    .delete()
+    .eq("cpf_hash", cpfHash);
+}
