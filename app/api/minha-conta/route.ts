@@ -20,7 +20,7 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
 
   const salt = process.env.APP_CPF_SALT ?? "";
   const cpfHash = createHash("sha256")
-    .update(salt + parsed.data.cpf)
+    .update(parsed.data.cpf + salt)
     .digest("hex");
 
   try {
