@@ -6,6 +6,8 @@ import Footer from "@/components/Footer";
 import CookieConsent from "@/components/CookieConsent";
 import PwaInstall from "@/components/PwaInstall";
 import BottomNav from "@/components/BottomNav";
+import { SessionProvider } from "next-auth/react";
+import { auth } from "@/auth";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -57,20 +59,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await auth();
   return (
     <html lang="pt-BR" className={`${geist.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-[#FAFAFA] text-[#0F172A]">
-        <Header />
-        <div className="flex-1 flex flex-col pb-14 md:pb-0">{children}</div>
-        <Footer />
-        <BottomNav />
-        <CookieConsent />
-        <PwaInstall />
+        <SessionProvider session={session}>
+          <Header />
+          <div className="flex-1 flex flex-col pb-14 md:pb-0">{children}</div>
+          <Footer />
+          <BottomNav />
+          <CookieConsent />
+          <PwaInstall />
+        </SessionProvider>
       </body>
     </html>
   );

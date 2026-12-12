@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { categoryGroups } from "@/lib/data/categories";
+import { useSession } from "next-auth/react";
 
 const NAV_LINKS = [
   { href: "/anuncios", label: "Anúncios" },
@@ -19,6 +20,7 @@ export default function Header() {
   const [megaOpen, setMegaOpen] = useState(false);
   const megaLeaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathname = usePathname();
+  const { data: session } = useSession();
 
   function closeMobile() {
     setMobileOpen(false);
@@ -84,6 +86,23 @@ export default function Header() {
 
         {/* Right side */}
         <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center">
+            {session?.user ? (
+              <Link
+                href="/minha-conta"
+                className="text-white/70 hover:text-white text-sm px-3 py-2 transition-colors rounded"
+              >
+                Minha conta
+              </Link>
+            ) : (
+              <Link
+                href="/entrar"
+                className="text-white/70 hover:text-white text-sm px-3 py-2 transition-colors rounded"
+              >
+                Entrar
+              </Link>
+            )}
+          </div>
           <Link
             href="/anunciar"
             className="bg-[#F97316] text-white font-bold text-sm px-4 h-11 flex items-center rounded-lg hover:bg-[#EA6C04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1E3A5F] transition-colors whitespace-nowrap"
@@ -231,6 +250,23 @@ export default function Header() {
             >
               Meus Direitos (LGPD)
             </Link>
+            {session?.user ? (
+              <Link
+                href="/minha-conta"
+                onClick={closeMobile}
+                className="px-3 py-3 rounded-lg text-sm font-medium text-white/70 hover:text-white hover:bg-white/10 transition-colors block"
+              >
+                Minha conta
+              </Link>
+            ) : (
+              <Link
+                href="/entrar"
+                onClick={closeMobile}
+                className="px-3 py-3 rounded-lg text-sm font-medium text-white/70 hover:text-white hover:bg-white/10 transition-colors block"
+              >
+                Entrar
+              </Link>
+            )}
           </div>
         </nav>
       )}
