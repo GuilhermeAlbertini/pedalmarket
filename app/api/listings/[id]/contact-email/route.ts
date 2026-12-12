@@ -52,6 +52,8 @@ export async function POST(
   const { senderName, senderEmail, message } = parsed.data;
   const listingUrl = `${BASE}/anuncios/${listing.id}`;
 
+  function esc(s: string) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head><meta charset="UTF-8"></head>
@@ -71,15 +73,15 @@ export async function POST(
       </p>
       <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:16px;margin-bottom:20px;">
         <p style="margin:0 0 4px;font-size:12px;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;">De</p>
-        <p style="margin:0 0 2px;font-size:14px;font-weight:700;color:#0F172A;">${senderName}</p>
-        <p style="margin:0;font-size:13px;color:#64748B;">${senderEmail}</p>
+        <p style="margin:0 0 2px;font-size:14px;font-weight:700;color:#0F172A;">${esc(senderName)}</p>
+        <p style="margin:0;font-size:13px;color:#64748B;">${esc(senderEmail)}</p>
       </div>
       <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:16px;margin-bottom:24px;">
         <p style="margin:0 0 8px;font-size:12px;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;">Mensagem</p>
         <p style="margin:0;font-size:14px;color:#334155;line-height:1.6;white-space:pre-wrap;">${message.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>
       </div>
       <p style="margin:0;font-size:12px;color:#94A3B8;line-height:1.5;">
-        Responda diretamente para <strong>${senderEmail}</strong> ou pelo WhatsApp do seu anúncio.<br>
+        Responda diretamente para <strong>${esc(senderEmail)}</strong> ou pelo WhatsApp do seu anúncio.<br>
         O e-mail do comprador não é verificado pelo PedalMarket.
       </p>
     </div>
