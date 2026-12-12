@@ -245,7 +245,7 @@ export async function submitListing(data: unknown): Promise<SubmitResult> {
     }
   );
 
-  const cpfHash = createHash("sha256").update(d.cpf).digest("hex");
+  const cpfHash = createHash("sha256").update(d.cpf + (process.env.APP_CPF_SALT ?? "")).digest("hex");
   const sellerPublicId = await getOrCreateSellerProfile(cpfHash).catch(() => null);
 
   return { ok: true, id, sellerPublicId: sellerPublicId ?? undefined };
